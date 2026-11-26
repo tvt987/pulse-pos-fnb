@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+:root,
+html[data-theme='dark'] {
+  --bg-canvas: #090b0f;
+  --bg-surface: #11151d;
+  --bg-elevated: #171c27;
+  --bg-hover: #1e2534;
+  --bg-inset: #0c0f15;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary: #f4f6fa;
+  --text-secondary: #9ba6b7;
+  --text-muted: #687487;
+  --accent-amber: #f59e0b;
+  --accent-amber-ink: #0b0d10;
+  --accent-amber-soft: rgba(245, 158, 11, 0.15);
+  --accent-emerald: #10b981;
+  --accent-emerald-soft: rgba(16, 185, 129, 0.15);
+  --accent-rose: #f43f5e;
+  --accent-rose-soft: rgba(244, 63, 94, 0.15);
+  --accent-sky: #38bdf8;
+  --accent-sky-soft: rgba(56, 189, 248, 0.14);
+  --shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.38);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+
+html[data-theme='light'] {
+  --bg-canvas: #f3f1eb;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f8f6f0;
+  --bg-hover: #eeebe2;
+  --bg-inset: #eae6dc;
+  --border-subtle: rgba(17, 20, 24, 0.09);
+  --border-strong: rgba(17, 20, 24, 0.18);
+  --text-primary: #11151b;
+  --text-secondary: #4e5968;
+  --text-muted: #768191;
+  --accent-amber: #c96b08;
+  --accent-amber-ink: #ffffff;
+  --accent-amber-soft: rgba(201, 107, 8, 0.12);
+  --accent-emerald: #059669;
+  --accent-emerald-soft: rgba(5, 150, 105, 0.12);
+  --accent-rose: #dc2626;
+  --accent-rose-soft: rgba(220, 38, 38, 0.11);
+  --accent-sky: #0284c7;
+  --accent-sky-soft: rgba(2, 132, 199, 0.12);
+  --shadow-panel: 0 8px 24px rgba(17, 21, 27, 0.06);
+  --shadow-modal: 0 24px 60px rgba(17, 21, 27, 0.18);
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+/* Surface helpers */
+.pulse-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-panel);
+}
+
+.pulse-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Thermal paper serrated edge aesthetic */
+.thermal-paper {
+  background-color: #faf9f5;
+  color: #14161a;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+  position: relative;
+}
+
+.thermal-paper::before,
+.thermal-paper::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background-size: 12px 6px;
+}
+
+.thermal-paper::before {
+  top: -6px;
+  background-image: linear-gradient(135deg, transparent 50%, #faf9f5 50%),
+    linear-gradient(225deg, transparent 50%, #faf9f5 50%);
+}
+
+.thermal-paper::after {
+  bottom: -6px;
+  background-image: linear-gradient(45deg, transparent 50%, #faf9f5 50%),
+    linear-gradient(315deg, transparent 50%, #faf9f5 50%);
+}
+
+@keyframes pulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(244, 63, 94, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0);
+  }
+}
+
+.sla-critical-dot {
+  animation: pulseRing 1.8s infinite;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  #thermal-receipt-print-root,
+  #thermal-receipt-print-root * {
+    visibility: visible !important;
+  }
+
+  #thermal-receipt-print-root {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 80mm !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    box-shadow: none !important;
+  }
+}
