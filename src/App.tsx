@@ -80,8 +80,8 @@ export default function App() {
         onOpenTableQr={() => setTableQrOpen(true)}
       />
 
-      {/* Main Workspace Container */}
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-4 sm:px-5">
+      {/* Main Sunlit Roastery Workspace Container */}
+      <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-5 sm:px-5">
         {store.activeWorkspace === 'pos' && (
           <PosWorkspace
             dict={dict}
@@ -248,9 +248,10 @@ export default function App() {
       {store.toast && (
         <div
           role="status"
-          className="fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-2.5 rounded-xl border px-3.5 py-3 shadow-2xl"
+          className="fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-2.5 rounded-2xl border-2 px-4 py-3"
           style={{
             backgroundColor: 'var(--bg-surface)',
+            boxShadow: 'var(--shadow-modal)',
             borderColor:
               store.toast.tone === 'emerald'
                 ? 'var(--accent-emerald)'

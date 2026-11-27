@@ -75,8 +75,8 @@ export function KdsWorkspace({
     {
       status: 'preparing',
       title: dict.kds.columns.preparing,
-      accent: 'var(--accent-amber)',
-      soft: 'var(--accent-amber-soft)',
+      accent: 'var(--accent-caramel)',
+      soft: 'var(--accent-caramel-soft)',
     },
     {
       status: 'ready',
@@ -86,32 +86,52 @@ export function KdsWorkspace({
     },
   ];
 
-  const getSlaColors = (tier: 'normal' | 'warning' | 'critical') => {
+  const getTicketHeaderPalette = (
+    status: KdsTicket['status'],
+    tier: 'normal' | 'warning' | 'critical'
+  ) => {
+    if (status === 'ready') {
+      return {
+        headerBg: '#2D6A4F',
+        border: '#2D6A4F',
+        pillBg: 'rgba(255, 255, 255, 0.18)',
+      };
+    }
     if (tier === 'critical') {
       return {
-        color: 'var(--accent-rose)',
-        bg: 'var(--accent-rose-soft)',
+        headerBg: '#BF3B3B',
+        border: '#BF3B3B',
+        pillBg: 'rgba(255, 255, 255, 0.2)',
       };
     }
     if (tier === 'warning') {
       return {
-        color: 'var(--accent-amber)',
-        bg: 'var(--accent-amber-soft)',
+        headerBg: '#B4690E',
+        border: '#B4690E',
+        pillBg: 'rgba(255, 255, 255, 0.2)',
+      };
+    }
+    if (status === 'queued') {
+      return {
+        headerBg: '#25638A',
+        border: '#25638A',
+        pillBg: 'rgba(255, 255, 255, 0.18)',
       };
     }
     return {
-      color: 'var(--accent-emerald)',
-      bg: 'var(--accent-emerald-soft)',
+      headerBg: '#231915',
+      border: 'var(--border-strong)',
+      pillBg: 'rgba(255, 255, 255, 0.16)',
     };
   };
 
   return (
-    <div className="space-y-4">
-      {/* Top Telemetry Bar */}
-      <section className="pulse-panel rounded-2xl p-4">
+    <div className="space-y-5">
+      {/* Sunlit KDS Command & Telemetry Bar */}
+      <section className="pulse-panel rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-base font-extrabold tracking-tight sm:text-lg">
+            <h1 className="font-display text-lg font-bold tracking-tight sm:text-xl">
               {dict.kds.title}
             </h1>
             <p className="mt-0.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -123,11 +143,11 @@ export function KdsWorkspace({
             <button
               type="button"
               onClick={onOpenTableQr}
-              className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-transform active:scale-95"
+              className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-extrabold transition-colors hover:opacity-90"
               style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-strong)',
-                color: 'var(--accent-sky)',
+                backgroundColor: 'var(--accent-emerald-soft)',
+                borderColor: 'var(--accent-emerald)',
+                color: 'var(--accent-emerald)',
               }}
             >
               <QrCode className="h-3.5 w-3.5" />
@@ -138,11 +158,7 @@ export function KdsWorkspace({
               type="button"
               data-testid="simulate-delivery-btn"
               onClick={onSimulateDelivery}
-              className="flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-transform active:scale-95"
-              style={{
-                backgroundColor: 'var(--accent-amber)',
-                color: 'var(--accent-amber-ink)',
-              }}
+              className="btn-terracotta flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
             >
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
               <span>{dict.kds.simulateOrder.replace(/^\+\s*/, '')}</span>
@@ -150,44 +166,53 @@ export function KdsWorkspace({
           </div>
         </div>
 
-        {/* Metrics Row */}
+        {/* High-Contrast Kitchen Metrics Strip */}
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
           {[
             {
               label: dict.kds.metrics.queued,
               value: telemetry.queuedCount.toString(),
               color: 'var(--accent-sky)',
+              bar: 'var(--accent-sky)',
             },
             {
               label: dict.kds.metrics.preparing,
               value: telemetry.preparingCount.toString(),
-              color: 'var(--accent-amber)',
+              color: 'var(--accent-caramel)',
+              bar: 'var(--accent-caramel)',
             },
             {
               label: dict.kds.metrics.ready,
               value: telemetry.readyCount.toString(),
               color: 'var(--accent-emerald)',
+              bar: 'var(--accent-emerald)',
             },
             {
               label: dict.kds.metrics.avgPrep,
               value: formatElapsedTimer(telemetry.avgPrepSeconds),
               color: 'var(--text-primary)',
+              bar: 'var(--border-strong)',
             },
             {
               label: dict.kds.metrics.ordersPerHour,
               value: `${telemetry.ordersPerHour}/h`,
               color: 'var(--text-primary)',
+              bar: 'var(--accent-amber)',
             },
           ].map((stat, idx) => (
             <div
               key={stat.label}
-              className={`rounded-xl border px-3 py-2.5 ${idx === 4 ? 'col-span-2 sm:col-span-1' : ''}`}
+              className={`relative overflow-hidden rounded-xl border px-3.5 py-2.5 ${idx === 4 ? 'col-span-2 sm:col-span-1' : ''}`}
               style={{
                 backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--border-subtle)',
               }}
             >
-              <div className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+              <div
+                className="absolute inset-y-0 left-0 w-1"
+                style={{ backgroundColor: stat.bar }}
+              />
+              <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                 {stat.label}
               </div>
               <div
@@ -200,8 +225,11 @@ export function KdsWorkspace({
           ))}
         </div>
 
-        {/* Station Filter + SLA Legend */}
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t pt-3" style={{ borderColor: 'var(--border-subtle)' }}>
+        {/* Station Filter Pills + SLA Color Legend */}
+        <div
+          className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t pt-3.5"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
           <div className="flex flex-wrap gap-1.5">
             {(
               [
@@ -217,13 +245,15 @@ export function KdsWorkspace({
                   key={st.id}
                   type="button"
                   onClick={() => setStationFilter(st.id)}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold"
+                  className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all"
                   style={{
                     backgroundColor: active
-                      ? 'var(--accent-amber-soft)'
-                      : 'var(--bg-elevated)',
-                    borderColor: active ? 'var(--accent-amber)' : 'var(--border-subtle)',
-                    color: active ? 'var(--accent-amber)' : 'var(--text-secondary)',
+                      ? 'var(--espresso-solid)'
+                      : 'var(--bg-surface)',
+                    borderColor: active
+                      ? 'var(--espresso-solid)'
+                      : 'var(--border-strong)',
+                    color: active ? 'var(--espresso-ink)' : 'var(--text-secondary)',
                   }}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -234,20 +264,24 @@ export function KdsWorkspace({
           </div>
 
           <div
-            className="flex items-center gap-2 font-mono-num text-[11px] font-semibold"
-            style={{ color: 'var(--text-secondary)' }}
+            className="flex flex-wrap items-center gap-2 rounded-full border px-3 py-1 font-mono-num text-[11px] font-bold"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
           >
-            <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--accent-emerald)' }} />
+            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: 'var(--accent-emerald)' }} />
             <span>&lt;3m</span>
-            <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--accent-amber)' }} />
+            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: 'var(--accent-caramel)' }} />
             <span>3–6m</span>
-            <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--accent-rose)' }} />
+            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: 'var(--accent-rose)' }} />
             <span>&gt;6m</span>
           </div>
         </div>
       </section>
 
-      {/* 3-Column Live Kanban Board */}
+      {/* 3-Column Color-Coded Café KDS Ticket Board */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {columns.map((col) => {
           const colTickets = activeTickets.filter((t) => t.status === col.status);
@@ -255,18 +289,30 @@ export function KdsWorkspace({
             <section
               key={col.status}
               data-testid={`kds-col-${col.status}`}
-              className="pulse-panel flex min-h-[420px] flex-col rounded-2xl p-3.5"
+              className="flex min-h-[440px] flex-col rounded-2xl border p-3.5"
+              style={{
+                backgroundColor: 'var(--bg-inset)',
+                borderColor: 'var(--border-subtle)',
+              }}
             >
-              <div className="mb-3 flex items-center justify-between">
+              {/* Column Rail Header */}
+              <div
+                className="mb-3.5 flex items-center justify-between rounded-xl border px-3.5 py-2.5"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  boxShadow: '0 1px 3px rgba(35, 25, 21, 0.05)',
+                }}
+              >
                 <div className="flex items-center gap-2">
                   <span
-                    className="h-2.5 w-2.5 rounded-full"
+                    className="h-3 w-3 rounded-full"
                     style={{ backgroundColor: col.accent }}
                   />
-                  <h2 className="text-sm font-bold">{col.title}</h2>
+                  <h2 className="text-sm font-extrabold tracking-tight">{col.title}</h2>
                 </div>
                 <span
-                  className="rounded-md px-2 py-0.5 font-mono-num text-xs font-extrabold"
+                  className="rounded-full px-2.5 py-0.5 font-mono-num text-xs font-extrabold"
                   style={{ backgroundColor: col.soft, color: col.accent }}
                 >
                   {colTickets.length}
@@ -275,16 +321,17 @@ export function KdsWorkspace({
 
               {colTickets.length === 0 ? (
                 <div
-                  className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed py-12 text-center text-xs"
+                  className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed py-12 text-center text-xs font-medium"
                   style={{
-                    borderColor: 'var(--border-subtle)',
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
                     color: 'var(--text-muted)',
                   }}
                 >
                   {dict.kds.emptyCol}
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   {colTickets.map((ticket) => {
                     const elapsedSec = getElapsedSeconds(
                       ticket.createdAtMs,
@@ -292,128 +339,95 @@ export function KdsWorkspace({
                       ticket.readyAtMs
                     );
                     const slaTier = getSlaTier(elapsedSec);
-                    const slaStyle = getSlaColors(slaTier);
+                    const palette = getTicketHeaderPalette(ticket.status, slaTier);
                     const completedCount = ticket.items.filter((i) => i.completed).length;
 
                     return (
                       <article
                         key={ticket.id}
                         data-testid={`kds-ticket-${ticket.orderCode}`}
-                        className="overflow-hidden rounded-xl border"
+                        className="overflow-hidden rounded-2xl border-2 transition-shadow"
                         style={{
-                          backgroundColor: 'var(--bg-elevated)',
-                          borderColor:
-                            slaTier === 'critical' && ticket.status !== 'ready'
-                              ? 'var(--accent-rose)'
-                              : 'var(--border-strong)',
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: palette.border,
+                          boxShadow: 'var(--shadow-panel)',
                         }}
                       >
-                        {/* Top SLA Accent Bar */}
+                        {/* Bold Color-Coded KDS Kitchen Ticket Header */}
                         <div
-                          className="h-1 w-full"
-                          style={{
-                            backgroundColor:
-                              ticket.status === 'ready'
-                                ? 'var(--accent-emerald)'
-                                : slaStyle.color,
-                          }}
-                        />
-
-                        <div className="p-3">
-                          {/* Ticket Header */}
+                          className="px-3.5 py-3 text-white"
+                          style={{ backgroundColor: palette.headerBg }}
+                        >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-mono-num text-sm font-extrabold">
+                                <span className="font-mono-num text-base font-extrabold tracking-tight text-white">
                                   {ticket.orderCode}
                                 </span>
                                 {ticket.priority === 'rush' && (
-                                  <span
-                                    className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-extrabold"
-                                    style={{
-                                      backgroundColor: 'var(--accent-rose-soft)',
-                                      color: 'var(--accent-rose)',
-                                    }}
-                                  >
+                                  <span className="flex items-center gap-0.5 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-extrabold text-[#BF3B3B]">
                                     <AlertTriangle className="h-2.5 w-2.5" />
                                     {dict.kds.rushBadge}
                                   </span>
                                 )}
                                 {ticket.source === 'table-qr' && (
-                                  <span
-                                    className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-extrabold"
-                                    style={{
-                                      backgroundColor: 'var(--accent-sky-soft)',
-                                      color: 'var(--accent-sky)',
-                                    }}
-                                  >
+                                  <span className="flex items-center gap-0.5 rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-extrabold text-[#25638A]">
                                     <QrCode className="h-2.5 w-2.5" />
                                     {dict.kds.qrSelfOrderBadge}
                                   </span>
                                 )}
                                 <span
-                                  className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                  className="rounded-md px-1.5 py-0.5 text-[10px] font-extrabold"
                                   style={{
                                     backgroundColor: ticket.isPaid
-                                      ? 'var(--accent-emerald-soft)'
-                                      : 'var(--bg-inset)',
-                                    color: ticket.isPaid
-                                      ? 'var(--accent-emerald)'
-                                      : 'var(--text-muted)',
+                                      ? 'rgba(255, 255, 255, 0.24)'
+                                      : 'rgba(0, 0, 0, 0.22)',
+                                    color: '#FFFFFF',
                                   }}
                                 >
                                   {ticket.isPaid ? dict.kds.paidBadge : dict.kds.unpaidBadge}
                                 </span>
                               </div>
 
-                              <div
-                                className="mt-1 flex items-center gap-1.5 text-xs font-semibold"
-                                style={{ color: 'var(--text-secondary)' }}
-                              >
+                              <div className="mt-1 flex items-center gap-1.5 text-xs font-bold text-white/90">
                                 {ticket.channel === 'delivery' ? (
-                                  <Bike className="h-3.5 w-3.5" style={{ color: 'var(--accent-emerald)' }} />
+                                  <Bike className="h-3.5 w-3.5 shrink-0" />
                                 ) : ticket.channel === 'takeaway' ? (
-                                  <ShoppingBag className="h-3.5 w-3.5" style={{ color: 'var(--accent-sky)' }} />
+                                  <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
                                 ) : (
-                                  <UtensilsCrossed className="h-3.5 w-3.5" style={{ color: 'var(--accent-amber)' }} />
+                                  <UtensilsCrossed className="h-3.5 w-3.5 shrink-0" />
                                 )}
-                                <span>{ticket.tableLabel[language]}</span>
+                                <span className="truncate">{ticket.tableLabel[language]}</span>
                               </div>
                             </div>
 
-                            {/* Live Ticking Timer */}
+                            {/* Live High-Contrast Elapsed Timer */}
                             <div
-                              className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 font-mono-num text-xs font-extrabold"
-                              style={{
-                                backgroundColor:
-                                  ticket.status === 'ready'
-                                    ? 'var(--accent-emerald-soft)'
-                                    : slaStyle.bg,
-                                color:
-                                  ticket.status === 'ready'
-                                    ? 'var(--accent-emerald)'
-                                    : slaStyle.color,
-                              }}
+                              className="flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-mono-num text-xs font-extrabold text-white"
+                              style={{ backgroundColor: palette.pillBg }}
                             >
                               {slaTier === 'critical' && ticket.status !== 'ready' ? (
-                                <span
-                                  className="sla-critical-dot h-2 w-2 rounded-full"
-                                  style={{ backgroundColor: 'var(--accent-rose)' }}
-                                />
+                                <span className="sla-critical-dot h-2 w-2 rounded-full bg-white" />
                               ) : (
-                                <Clock className="h-3 w-3" />
+                                <Clock className="h-3.5 w-3.5" />
                               )}
                               <span>{formatElapsedTimer(elapsedSec)}</span>
                             </div>
                           </div>
+                        </div>
 
-                          {/* Item Progress */}
-                          <div className="mt-2.5 flex items-center justify-between text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        {/* Crisp Paper Ticket Body */}
+                        <div className="p-3.5">
+                          {/* Item Completion Progress */}
+                          <div
+                            className="flex items-center justify-between text-[11px] font-bold"
+                            style={{ color: 'var(--text-muted)' }}
+                          >
                             <span>
                               {completedCount}/{ticket.items.length} {dict.kds.itemsDone}
                             </span>
                             <div
-                              className="h-1.5 w-24 overflow-hidden rounded-full"
+                              className="h-2 w-28 overflow-hidden rounded-full"
                               style={{ backgroundColor: 'var(--bg-inset)' }}
                             >
                               <div
@@ -426,44 +440,46 @@ export function KdsWorkspace({
                             </div>
                           </div>
 
-                          {/* Interactive Item Checklist */}
-                          <div className="mt-2.5 space-y-1.5">
+                          {/* Interactive Tactile Checklist */}
+                          <div className="mt-2.5 space-y-2">
                             {ticket.items.map((item) => (
                               <button
                                 key={item.lineId}
                                 type="button"
                                 onClick={() => onToggleItem(ticket.id, item.lineId)}
-                                className="flex w-full cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 text-left transition-all"
+                                className="flex w-full cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all"
                                 style={{
                                   backgroundColor: item.completed
                                     ? 'var(--bg-inset)'
-                                    : 'var(--bg-surface)',
-                                  borderColor: 'var(--border-subtle)',
-                                  opacity: item.completed ? 0.65 : 1,
+                                    : 'var(--bg-elevated)',
+                                  borderColor: item.completed
+                                    ? 'var(--border-subtle)'
+                                    : 'var(--border-strong)',
+                                  opacity: item.completed ? 0.68 : 1,
                                 }}
                               >
                                 <span
-                                  className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border"
+                                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2"
                                   style={{
                                     backgroundColor: item.completed
                                       ? 'var(--accent-emerald)'
-                                      : 'transparent',
+                                      : 'var(--bg-surface)',
                                     borderColor: item.completed
                                       ? 'var(--accent-emerald)'
                                       : 'var(--border-strong)',
                                     color: '#ffffff',
                                   }}
                                 >
-                                  {item.completed && <Check className="h-3 w-3 stroke-[3]" />}
+                                  {item.completed && <Check className="h-3.5 w-3.5 stroke-[3]" />}
                                 </span>
                                 <div className="min-w-0 flex-1">
                                   <div
-                                    className={`text-xs font-bold ${
+                                    className={`text-[13px] font-extrabold leading-snug ${
                                       item.completed ? 'line-through' : ''
                                     }`}
                                   >
                                     <span
-                                      className="mr-1 font-mono-num"
+                                      className="mr-1.5 font-mono-num"
                                       style={{ color: 'var(--accent-amber)' }}
                                     >
                                       {item.quantity}x
@@ -472,7 +488,7 @@ export function KdsWorkspace({
                                   </div>
                                   {item.modifiers.length > 0 && (
                                     <div
-                                      className="mt-0.5 text-[10.5px]"
+                                      className="mt-0.5 text-[11px] font-semibold"
                                       style={{ color: 'var(--text-secondary)' }}
                                     >
                                       {item.modifiers.map((m) => m[language]).join(' · ')}
@@ -480,18 +496,27 @@ export function KdsWorkspace({
                                   )}
                                   {item.note && (
                                     <div
-                                      className="mt-0.5 text-[10.5px] font-semibold"
-                                      style={{ color: 'var(--accent-amber)' }}
+                                      className="mt-1 inline-block rounded px-1.5 py-0.5 text-[11px] font-bold"
+                                      style={{
+                                        backgroundColor: 'var(--accent-amber-soft)',
+                                        color: 'var(--accent-amber)',
+                                      }}
                                     >
                                       * {item.note}
                                     </div>
                                   )}
                                 </div>
                                 <span
-                                  className="shrink-0 rounded px-1 py-0.5 font-mono-num text-[9px] font-bold uppercase"
+                                  className="shrink-0 rounded-md px-1.5 py-0.5 font-mono-num text-[9.5px] font-extrabold uppercase"
                                   style={{
-                                    backgroundColor: 'var(--bg-elevated)',
-                                    color: 'var(--text-muted)',
+                                    backgroundColor:
+                                      item.station === 'barista'
+                                        ? 'var(--accent-emerald-soft)'
+                                        : 'var(--accent-caramel-soft)',
+                                    color:
+                                      item.station === 'barista'
+                                        ? 'var(--accent-emerald)'
+                                        : 'var(--accent-caramel)',
                                   }}
                                 >
                                   {item.station === 'barista' ? 'BAR' : 'KIT'}
@@ -500,18 +525,14 @@ export function KdsWorkspace({
                             ))}
                           </div>
 
-                          {/* Stage Workflow Button */}
-                          <div className="mt-3">
+                          {/* Stage Workflow Bump Action */}
+                          <div className="mt-3.5">
                             {ticket.status === 'queued' && (
                               <button
                                 type="button"
                                 data-testid={`kds-start-${ticket.orderCode}`}
                                 onClick={() => onAdvanceTicket(ticket.id, 'preparing')}
-                                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition-all"
-                                style={{
-                                  backgroundColor: 'var(--accent-amber)',
-                                  color: 'var(--accent-amber-ink)',
-                                }}
+                                className="btn-terracotta flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold"
                               >
                                 <Play className="h-3.5 w-3.5 fill-current" />
                                 <span>{dict.kds.startPrep}</span>
@@ -523,13 +544,14 @@ export function KdsWorkspace({
                                 type="button"
                                 data-testid={`kds-bump-${ticket.orderCode}`}
                                 onClick={() => onAdvanceTicket(ticket.id, 'ready')}
-                                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition-all"
+                                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition-all hover:opacity-95"
                                 style={{
                                   backgroundColor: 'var(--accent-emerald)',
                                   color: '#ffffff',
+                                  boxShadow: '0 3px 0 #1f4d39',
                                 }}
                               >
-                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <CheckCircle2 className="h-4 w-4" />
                                 <span>{dict.kds.bumpReady}</span>
                               </button>
                             )}
@@ -539,14 +561,14 @@ export function KdsWorkspace({
                                 type="button"
                                 data-testid={`kds-serve-${ticket.orderCode}`}
                                 onClick={() => onAdvanceTicket(ticket.id, 'served')}
-                                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold transition-all"
+                                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 py-2.5 text-xs font-extrabold transition-all hover:opacity-90"
                                 style={{
-                                  backgroundColor: 'var(--bg-surface)',
+                                  backgroundColor: 'var(--accent-emerald-soft)',
                                   borderColor: 'var(--accent-emerald)',
                                   color: 'var(--accent-emerald)',
                                 }}
                               >
-                                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                                <Check className="h-4 w-4 stroke-[2.8]" />
                                 <span>{dict.kds.markServed}</span>
                               </button>
                             )}

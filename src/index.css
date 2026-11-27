@@ -1,54 +1,115 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   PULSEPOS — SUNLIT SPECIALTY COFFEE ROASTERY TOUCH POS (DAYLIGHT DEFAULT)
+   Square for Restaurants / Blue Bottle / Toast Daylight iPad POS Aesthetic
+   ========================================================================== */
 :root,
-html[data-theme='dark'] {
-  --bg-canvas: #090b0f;
-  --bg-surface: #11151d;
-  --bg-elevated: #171c27;
-  --bg-hover: #1e2534;
-  --bg-inset: #0c0f15;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --text-primary: #f4f6fa;
-  --text-secondary: #9ba6b7;
-  --text-muted: #687487;
-  --accent-amber: #f59e0b;
-  --accent-amber-ink: #0b0d10;
-  --accent-amber-soft: rgba(245, 158, 11, 0.15);
-  --accent-emerald: #10b981;
-  --accent-emerald-soft: rgba(16, 185, 129, 0.15);
-  --accent-rose: #f43f5e;
-  --accent-rose-soft: rgba(244, 63, 94, 0.15);
-  --accent-sky: #38bdf8;
-  --accent-sky-soft: rgba(56, 189, 248, 0.14);
-  --shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.38);
-  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.65);
-  color-scheme: dark;
+html[data-theme='light'] {
+  --bg-canvas: #f7f3ec;
+  --bg-surface: #ffffff;
+  --bg-elevated: #fbf8f3;
+  --bg-hover: #f2ebe0;
+  --bg-inset: #efe8dc;
+  --bg-ticket: #fffefb;
+  --bg-header: #231915;
+  --bg-header-elevated: #31241e;
+  --bg-header-border: rgba(247, 243, 236, 0.14);
+  --header-ink: #faf6f0;
+  --header-muted: #c7b8ab;
+
+  --border-subtle: #e5ddd0;
+  --border-strong: #d3c5b3;
+
+  --text-primary: #231915;
+  --text-secondary: #5c4c42;
+  --text-muted: #8a796c;
+
+  /* Primary Warm Terracotta CTA & Active Accent */
+  --accent-amber: #c85a32;
+  --accent-amber-hover: #b24c27;
+  --accent-amber-ink: #ffffff;
+  --accent-amber-soft: #faeae3;
+
+  /* Botanical Matcha Emerald — Active / Serving / Ready / Healthy */
+  --accent-emerald: #2d6a4f;
+  --accent-emerald-ink: #ffffff;
+  --accent-emerald-soft: #e6f2ec;
+
+  /* Warm Caramel — KDS Warning / Check Pending */
+  --accent-caramel: #b4690e;
+  --accent-caramel-soft: #fdf2e3;
+
+  /* Roasted Berry Crimson — Critical SLA / Low Alert / Void */
+  --accent-rose: #bf3b3b;
+  --accent-rose-soft: #fceaea;
+
+  /* Ceramic Cobalt — Table QR / Queued / Card */
+  --accent-sky: #25638a;
+  --accent-sky-soft: #e8f1f7;
+
+  /* Deep Espresso Secondary Solid Pill */
+  --espresso-solid: #231915;
+  --espresso-ink: #faf6f0;
+
+  --shadow-panel: 0 2px 10px rgba(35, 25, 21, 0.045), 0 1px 2px rgba(35, 25, 21, 0.04);
+  --shadow-tile: 0 3px 0 #e5ddd0, 0 4px 12px rgba(35, 25, 21, 0.05);
+  --shadow-tile-hover: 0 4px 0 #d3c5b3, 0 10px 22px rgba(35, 25, 21, 0.09);
+  --shadow-cta: 0 3px 0 #993f1e, 0 8px 18px rgba(200, 90, 50, 0.24);
+  --shadow-ticket: 0 10px 28px rgba(35, 25, 21, 0.08), 0 2px 6px rgba(35, 25, 21, 0.04);
+  --shadow-modal: 0 24px 60px rgba(35, 25, 21, 0.24);
+  color-scheme: light;
 }
 
-html[data-theme='light'] {
-  --bg-canvas: #f3f1eb;
-  --bg-surface: #ffffff;
-  --bg-elevated: #f8f6f0;
-  --bg-hover: #eeebe2;
-  --bg-inset: #eae6dc;
-  --border-subtle: rgba(17, 20, 24, 0.09);
-  --border-strong: rgba(17, 20, 24, 0.18);
-  --text-primary: #11151b;
-  --text-secondary: #4e5968;
-  --text-muted: #768191;
-  --accent-amber: #c96b08;
+/* Optional Evening Roastery Mode (Dark Toggle) */
+html[data-theme='dark'] {
+  --bg-canvas: #181311;
+  --bg-surface: #231b18;
+  --bg-elevated: #2c221e;
+  --bg-hover: #362a25;
+  --bg-inset: #130f0d;
+  --bg-ticket: #251d19;
+  --bg-header: #120d0b;
+  --bg-header-elevated: #221916;
+  --bg-header-border: rgba(247, 243, 236, 0.12);
+  --header-ink: #faf5ee;
+  --header-muted: #b3a193;
+
+  --border-subtle: rgba(245, 232, 216, 0.11);
+  --border-strong: rgba(245, 232, 216, 0.22);
+
+  --text-primary: #f7f2eb;
+  --text-secondary: #cbbdb1;
+  --text-muted: #978577;
+
+  --accent-amber: #e27247;
+  --accent-amber-hover: #d16136;
   --accent-amber-ink: #ffffff;
-  --accent-amber-soft: rgba(201, 107, 8, 0.12);
-  --accent-emerald: #059669;
-  --accent-emerald-soft: rgba(5, 150, 105, 0.12);
-  --accent-rose: #dc2626;
-  --accent-rose-soft: rgba(220, 38, 38, 0.11);
-  --accent-sky: #0284c7;
-  --accent-sky-soft: rgba(2, 132, 199, 0.12);
-  --shadow-panel: 0 8px 24px rgba(17, 21, 27, 0.06);
-  --shadow-modal: 0 24px 60px rgba(17, 21, 27, 0.18);
-  color-scheme: light;
+  --accent-amber-soft: rgba(226, 114, 71, 0.18);
+
+  --accent-emerald: #4ca37b;
+  --accent-emerald-ink: #ffffff;
+  --accent-emerald-soft: rgba(76, 163, 123, 0.17);
+
+  --accent-caramel: #e69d3f;
+  --accent-caramel-soft: rgba(230, 157, 63, 0.17);
+
+  --accent-rose: #ec6464;
+  --accent-rose-soft: rgba(236, 100, 100, 0.17);
+
+  --accent-sky: #65a9d6;
+  --accent-sky-soft: rgba(101, 169, 214, 0.16);
+
+  --espresso-solid: #faf5ee;
+  --espresso-ink: #1e1613;
+
+  --shadow-panel: 0 10px 28px rgba(0, 0, 0, 0.34);
+  --shadow-tile: 0 3px 0 rgba(0, 0, 0, 0.38), 0 6px 14px rgba(0, 0, 0, 0.24);
+  --shadow-tile-hover: 0 4px 0 rgba(0, 0, 0, 0.5), 0 10px 24px rgba(0, 0, 0, 0.34);
+  --shadow-cta: 0 3px 0 #9f411e, 0 8px 20px rgba(226, 114, 71, 0.26);
+  --shadow-ticket: 0 14px 36px rgba(0, 0, 0, 0.42);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
 }
 
 * {
@@ -65,6 +126,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
+}
+
+.font-display {
+  font-family: 'Fraunces', Georgia, serif;
 }
 
 .font-mono-num {
@@ -87,7 +152,7 @@ body {
   border-radius: 999px;
 }
 
-/* Surface helpers */
+/* Hospitality Surface Helpers */
 .pulse-panel {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -99,11 +164,79 @@ body {
   border: 1px solid var(--border-subtle);
 }
 
-/* Thermal paper serrated edge aesthetic */
+/* Tactile iPad POS Touch Tile */
+.pos-touch-tile {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-tile);
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.pos-touch-tile:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-tile-hover);
+  transform: translateY(-1px);
+}
+
+.pos-touch-tile:active {
+  transform: translateY(1px);
+}
+
+/* Paper Receipt Docket Column */
+.receipt-docket {
+  background-color: var(--bg-ticket);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-ticket);
+  position: relative;
+}
+
+.receipt-perforation {
+  position: relative;
+  border-top: 1.5px dashed var(--border-strong);
+}
+
+.receipt-perforation::before,
+.receipt-perforation::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+}
+
+.receipt-perforation::before {
+  left: -7px;
+}
+
+.receipt-perforation::after {
+  right: -7px;
+}
+
+/* Primary Terracotta Tactile Action Button */
+.btn-terracotta {
+  background-color: var(--accent-amber);
+  color: var(--accent-amber-ink);
+  box-shadow: var(--shadow-cta);
+  transition: transform 120ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.btn-terracotta:hover:not(:disabled) {
+  background-color: var(--accent-amber-hover);
+}
+
+.btn-terracotta:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #993f1e, 0 3px 10px rgba(200, 90, 50, 0.22);
+}
+
+/* Thermal paper serrated edge aesthetic (80mm modal & print) */
 .thermal-paper {
-  background-color: #faf9f5;
-  color: #14161a;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+  background-color: #fffef9;
+  color: #231915;
+  box-shadow: 0 16px 40px rgba(35, 25, 21, 0.2);
   position: relative;
 }
 
@@ -119,25 +252,25 @@ body {
 
 .thermal-paper::before {
   top: -6px;
-  background-image: linear-gradient(135deg, transparent 50%, #faf9f5 50%),
-    linear-gradient(225deg, transparent 50%, #faf9f5 50%);
+  background-image: linear-gradient(135deg, transparent 50%, #fffef9 50%),
+    linear-gradient(225deg, transparent 50%, #fffef9 50%);
 }
 
 .thermal-paper::after {
   bottom: -6px;
-  background-image: linear-gradient(45deg, transparent 50%, #faf9f5 50%),
-    linear-gradient(315deg, transparent 50%, #faf9f5 50%);
+  background-image: linear-gradient(45deg, transparent 50%, #fffef9 50%),
+    linear-gradient(315deg, transparent 50%, #fffef9 50%);
 }
 
 @keyframes pulseRing {
   0% {
-    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45);
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.65);
   }
   70% {
-    box-shadow: 0 0 0 7px rgba(244, 63, 94, 0);
+    box-shadow: 0 0 0 7px rgba(255, 255, 255, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0);
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
   }
 }
 
@@ -153,7 +286,7 @@ body {
   html,
   body {
     background: #ffffff !important;
-    color: #11151b !important;
+    color: #231915 !important;
   }
 
   body * {
@@ -175,7 +308,7 @@ body {
     margin: 0 !important;
     padding: 4mm !important;
     background: #ffffff !important;
-    color: #11151b !important;
+    color: #231915 !important;
     box-shadow: none !important;
   }
 
@@ -199,6 +332,6 @@ body {
     max-width: 210mm !important;
     padding: 12mm !important;
     background: #ffffff !important;
-    color: #11151b !important;
+    color: #231915 !important;
   }
 }

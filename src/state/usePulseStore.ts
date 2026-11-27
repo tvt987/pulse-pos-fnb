@@ -93,7 +93,7 @@ export function usePulseStore() {
 
   const [language, setLanguage] = useState<Language>(bootBundle.hydrated?.language ?? 'vi');
   const [currency, setCurrency] = useState<Currency>(bootBundle.hydrated?.currency ?? 'VND');
-  const [theme, setTheme] = useState<ThemeMode>(bootBundle.hydrated?.theme ?? 'dark');
+  const [theme, setTheme] = useState<ThemeMode>(bootBundle.hydrated?.theme ?? 'light');
   const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>(
     bootBundle.hydrated?.activeWorkspace ?? 'pos'
   );

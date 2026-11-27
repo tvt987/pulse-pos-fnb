@@ -99,24 +99,25 @@ export function TopBar({
 
   return (
     <header
-      className="sticky top-0 z-40 border-b backdrop-blur-md"
+      className="sticky top-0 z-40 border-b"
       style={{
-        backgroundColor:
-          theme === 'dark' ? 'rgba(13, 16, 23, 0.92)' : 'rgba(255, 255, 255, 0.92)',
-        borderColor: 'var(--border-subtle)',
+        backgroundColor: 'var(--bg-header)',
+        borderColor: 'var(--bg-header-border)',
+        color: 'var(--header-ink)',
+        boxShadow: '0 4px 16px rgba(35, 25, 21, 0.18)',
       }}
     >
       <div className="mx-auto max-w-[1600px] px-3 sm:px-5">
-        {/* Primary Top Row */}
+        {/* Primary Deep-Espresso Counter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 py-2.5 lg:flex-nowrap lg:gap-4">
           {/* Brand + Branch Switcher */}
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <div className="flex items-center gap-2.5">
               <div
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
                 style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-strong)',
+                  backgroundColor: '#C85A32',
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 6px rgba(0,0,0,0.25)',
                 }}
               >
                 <svg
@@ -126,37 +127,38 @@ export function TopBar({
                   aria-hidden="true"
                 >
                   <path
-                    d="M3 16.5H8.2L11 7.5L15 20.5L18.2 12.5L20.4 16.5H25"
-                    stroke="var(--accent-amber)"
-                    strokeWidth="2.3"
+                    d="M3.5 16.5H8.2L11 8L15 20L18.2 12.5L20.4 16.5H24.5"
+                    stroke="#FAF6F0"
+                    strokeWidth="2.4"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
-                  <circle cx="24.5" cy="16.5" r="2" fill="var(--accent-emerald)" />
+                  <circle cx="24.2" cy="16.5" r="2.1" fill="#A7E3C1" />
                 </svg>
               </div>
               <div className="leading-tight">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-extrabold tracking-tight sm:text-[15px]">
+                <div className="flex items-center gap-2">
+                  <span className="font-display text-base font-bold tracking-tight text-[#FAF6F0] sm:text-[17px]">
                     PulsePOS
                   </span>
                   <span
-                    className="hidden rounded px-1.5 py-0.5 font-mono-num text-[10px] font-semibold tracking-wider uppercase sm:inline-block"
+                    className="hidden rounded-full px-2 py-0.5 font-mono-num text-[9.5px] font-bold tracking-wider uppercase sm:inline-block"
                     style={{
-                      backgroundColor: 'var(--accent-amber-soft)',
-                      color: 'var(--accent-amber)',
+                      backgroundColor: 'rgba(250, 246, 240, 0.12)',
+                      color: '#F3D5C5',
+                      border: '1px solid rgba(250, 246, 240, 0.16)',
                     }}
                   >
-                    Cloud F&amp;B
+                    Roastery POS
                   </span>
                 </div>
                 <div
                   className="hidden items-center gap-1.5 whitespace-nowrap text-[11px] xl:flex"
-                  style={{ color: 'var(--text-muted)' }}
+                  style={{ color: 'var(--header-muted)' }}
                 >
                   <span
                     className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: 'var(--accent-emerald)' }}
+                    style={{ backgroundColor: '#6AD09D' }}
                   />
                   <span>{dict.shiftActive}</span>
                   <span className="font-mono-num">· {clockStr}</span>
@@ -166,15 +168,15 @@ export function TopBar({
 
             {/* Branch Switcher */}
             <div
-              className="flex items-center gap-1.5 rounded-lg border px-2 py-1"
+              className="flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5"
               style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-header-elevated)',
+                borderColor: 'var(--bg-header-border)',
               }}
             >
               <Building2
                 className="h-3.5 w-3.5 shrink-0"
-                style={{ color: 'var(--accent-amber)' }}
+                style={{ color: '#E8926E' }}
               />
               <label htmlFor="branch-selector" className="sr-only">
                 {dict.branchLabel}
@@ -183,16 +185,15 @@ export function TopBar({
                 id="branch-selector"
                 value={activeBranchId}
                 onChange={(e) => onBranchChange(e.target.value as BranchId)}
-                className="cursor-pointer bg-transparent pr-1 text-xs font-semibold outline-none sm:text-[13px]"
-                style={{ color: 'var(--text-primary)' }}
+                className="cursor-pointer bg-transparent pr-1 text-xs font-semibold text-[#FAF6F0] outline-none sm:text-[13px]"
               >
                 {BRANCH_LIST.map((b) => (
                   <option
                     key={b.id}
                     value={b.id}
                     style={{
-                      backgroundColor: theme === 'dark' ? '#11151d' : '#ffffff',
-                      color: theme === 'dark' ? '#f4f6fa' : '#11151b',
+                      backgroundColor: '#231915',
+                      color: '#FAF6F0',
                     }}
                   >
                     {b.name[language]}
@@ -205,10 +206,10 @@ export function TopBar({
           {/* Center Workspace Switcher (Desktop) */}
           <nav
             aria-label="Workspaces"
-            className="hidden items-center gap-1 rounded-xl border p-1 lg:flex"
+            className="hidden items-center gap-1 rounded-2xl border p-1 lg:flex"
             style={{
-              backgroundColor: 'var(--bg-inset)',
-              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'rgba(255, 255, 255, 0.06)',
+              borderColor: 'var(--bg-header-border)',
             }}
           >
             {tabs.map((tab) => {
@@ -220,39 +221,46 @@ export function TopBar({
                   type="button"
                   data-testid={`tab-${tab.id}`}
                   onClick={() => onWorkspaceChange(tab.id)}
-                  className="flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-all xl:px-3.5 xl:text-[13px]"
+                  className="flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all xl:px-4 xl:text-[13px]"
                   style={{
-                    backgroundColor: isActive ? 'var(--bg-surface)' : 'transparent',
-                    color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    boxShadow: isActive ? '0 1px 4px rgba(0,0,0,0.22)' : 'none',
-                    border: isActive
-                      ? '1px solid var(--border-strong)'
-                      : '1px solid transparent',
+                    backgroundColor: isActive ? '#FAF6F0' : 'transparent',
+                    color: isActive ? '#231915' : '#D4C7BC',
+                    boxShadow: isActive ? '0 2px 8px rgba(0, 0, 0, 0.28)' : 'none',
                   }}
                 >
                   <Icon
                     className="h-3.5 w-3.5"
                     style={{
-                      color: isActive ? 'var(--accent-amber)' : 'var(--text-muted)',
+                      color: isActive ? '#C85A32' : '#B7A698',
                     }}
                   />
                   <span>{tab.label}</span>
                   {tab.badge > 0 && (
                     <span
-                      className="rounded-md px-1.5 py-0.5 font-mono-num text-[10px] font-bold leading-none"
+                      className="rounded-full px-1.5 py-0.5 font-mono-num text-[10px] font-extrabold leading-none"
                       style={{
-                        backgroundColor:
-                          tab.badgeTone === 'rose'
-                            ? 'var(--accent-rose-soft)'
+                        backgroundColor: isActive
+                          ? tab.badgeTone === 'rose'
+                            ? '#FCEAEA'
                             : tab.badgeTone === 'emerald'
-                              ? 'var(--accent-emerald-soft)'
-                              : 'var(--accent-amber-soft)',
-                        color:
-                          tab.badgeTone === 'rose'
-                            ? 'var(--accent-rose)'
+                              ? '#E6F2EC'
+                              : '#FAEAE3'
+                          : tab.badgeTone === 'rose'
+                            ? 'rgba(236, 100, 100, 0.24)'
                             : tab.badgeTone === 'emerald'
-                              ? 'var(--accent-emerald)'
-                              : 'var(--accent-amber)',
+                              ? 'rgba(106, 208, 157, 0.22)'
+                              : 'rgba(232, 146, 110, 0.22)',
+                        color: isActive
+                          ? tab.badgeTone === 'rose'
+                            ? '#BF3B3B'
+                            : tab.badgeTone === 'emerald'
+                              ? '#2D6A4F'
+                              : '#C85A32'
+                          : tab.badgeTone === 'rose'
+                            ? '#FCA5A5'
+                            : tab.badgeTone === 'emerald'
+                              ? '#8FE0B6'
+                              : '#F5B59B',
                       }}
                     >
                       {tab.badge}
@@ -269,11 +277,11 @@ export function TopBar({
               type="button"
               onClick={onOpenTableQr}
               data-testid="open-table-qr-btn"
-              className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1.5 text-xs font-bold transition-colors hover:opacity-90 sm:px-2.5"
+              className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors hover:opacity-95"
               style={{
-                backgroundColor: 'var(--accent-sky-soft)',
-                borderColor: 'var(--accent-sky)',
-                color: 'var(--accent-sky)',
+                backgroundColor: '#2D6A4F',
+                borderColor: 'rgba(167, 227, 193, 0.35)',
+                color: '#FAF6F0',
               }}
               title={dict.tableQr.title}
               aria-label={dict.tableQr.triggerBtn}
@@ -286,21 +294,21 @@ export function TopBar({
               type="button"
               onClick={onOpenCommandPalette}
               data-testid="cmd-k-trigger"
-              className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors hover:opacity-90 sm:px-2.5"
+              className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-1.5 text-xs font-semibold transition-colors hover:opacity-90 sm:px-2.5"
               style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-secondary)',
+                backgroundColor: 'var(--bg-header-elevated)',
+                borderColor: 'var(--bg-header-border)',
+                color: '#E7DDD3',
               }}
               aria-label={dict.searchShortcut}
             >
-              <Command className="h-3.5 w-3.5" style={{ color: 'var(--accent-amber)' }} />
+              <Command className="h-3.5 w-3.5" style={{ color: '#E8926E' }} />
               <span className="hidden 2xl:inline">{dict.searchShortcut}</span>
               <kbd
                 className="rounded border px-1 py-0.5 font-mono-num text-[10px] font-semibold"
                 style={{
-                  borderColor: 'var(--border-strong)',
-                  color: 'var(--text-muted)',
+                  borderColor: 'rgba(250, 246, 240, 0.2)',
+                  color: '#C7B8AB',
                 }}
               >
                 ⌘K
@@ -312,11 +320,10 @@ export function TopBar({
               type="button"
               data-testid="currency-toggle"
               onClick={() => onCurrencyChange(currency === 'VND' ? 'USD' : 'VND')}
-              className="cursor-pointer rounded-lg border px-2 py-1.5 font-mono-num text-xs font-bold transition-colors"
+              className="cursor-pointer rounded-xl border px-2 py-1.5 font-mono-num text-xs font-bold text-[#FAF6F0] transition-colors hover:opacity-90"
               style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-primary)',
+                backgroundColor: 'var(--bg-header-elevated)',
+                borderColor: 'var(--bg-header-border)',
               }}
               title="Toggle Currency VND / USD"
             >
@@ -328,29 +335,33 @@ export function TopBar({
               type="button"
               data-testid="language-toggle"
               onClick={() => onLanguageChange(language === 'vi' ? 'en' : 'vi')}
-              className="cursor-pointer rounded-lg border px-2 py-1.5 font-mono-num text-xs font-bold uppercase transition-colors"
+              className="cursor-pointer rounded-xl border px-2 py-1.5 font-mono-num text-xs font-bold uppercase text-[#FAF6F0] transition-colors hover:opacity-90"
               style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-primary)',
+                backgroundColor: 'var(--bg-header-elevated)',
+                borderColor: 'var(--bg-header-border)',
               }}
               title="Toggle Language VI / EN"
             >
               {language === 'vi' ? 'VI' : 'EN'}
             </button>
 
-            {/* Theme Switch */}
+            {/* Daylight / Evening Counter Theme Switch */}
             <button
               type="button"
               data-testid="theme-toggle"
               onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border transition-colors"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border transition-colors hover:opacity-90"
               style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--accent-amber)',
+                backgroundColor: 'var(--bg-header-elevated)',
+                borderColor: 'var(--bg-header-border)',
+                color: '#F3C7A4',
               }}
-              aria-label="Toggle Dark / Light Counter Mode"
+              aria-label="Toggle Daylight / Evening Roastery Mode"
+              title={
+                theme === 'light'
+                  ? 'Switch to Evening Roastery Mode'
+                  : 'Switch to Daylight Specialty Café Mode'
+              }
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -360,7 +371,7 @@ export function TopBar({
         {/* Mobile / Tablet Workspace Switcher Row */}
         <nav
           aria-label="Mobile Workspaces"
-          className="grid grid-cols-3 gap-1 pb-2 lg:hidden"
+          className="grid grid-cols-3 gap-1.5 pb-2.5 lg:hidden"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -371,17 +382,20 @@ export function TopBar({
                 type="button"
                 data-testid={`mobile-tab-${tab.id}`}
                 onClick={() => onWorkspaceChange(tab.id)}
-                className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-all"
+                className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-[10.5px] font-bold transition-all"
                 style={{
-                  backgroundColor: isActive ? 'var(--accent-amber-soft)' : 'var(--bg-elevated)',
-                  borderColor: isActive ? 'var(--accent-amber)' : 'var(--border-subtle)',
-                  color: isActive ? 'var(--accent-amber)' : 'var(--text-secondary)',
+                  backgroundColor: isActive ? '#FAF6F0' : 'var(--bg-header-elevated)',
+                  borderColor: isActive ? '#FAF6F0' : 'var(--bg-header-border)',
+                  color: isActive ? '#231915' : '#D4C7BC',
                 }}
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <Icon
+                  className="h-3 w-3 shrink-0"
+                  style={{ color: isActive ? '#C85A32' : '#B7A698' }}
+                />
                 <span className="truncate">{tab.shortLabel}</span>
                 {tab.badge > 0 && (
-                  <span className="font-mono-num text-[10px] font-bold">({tab.badge})</span>
+                  <span className="shrink-0 font-mono-num text-[10px] font-extrabold">({tab.badge})</span>
                 )}
               </button>
             );

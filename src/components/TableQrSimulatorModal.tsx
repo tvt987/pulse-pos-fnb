@@ -145,7 +145,7 @@ export function TableQrSimulatorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2.5 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#231915]/55 p-2.5 backdrop-blur-[3px] sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -627,11 +627,7 @@ export function TableQrSimulatorModal({
                       data-testid="guest-place-order-btn"
                       disabled={cartEntries.length === 0}
                       onClick={handlePlaceOrder}
-                      className="flex w-full cursor-pointer items-center justify-between rounded-xl px-4 py-2.5 text-xs font-extrabold transition-all active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
-                      style={{
-                        backgroundColor: 'var(--accent-amber)',
-                        color: 'var(--accent-amber-ink)',
-                      }}
+                      className="btn-terracotta flex w-full cursor-pointer items-center justify-between rounded-xl px-4 py-3 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <span className="flex items-center gap-1.5">
                         <Send className="h-3.5 w-3.5" />

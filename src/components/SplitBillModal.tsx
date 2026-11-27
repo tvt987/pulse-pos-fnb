@@ -57,7 +57,7 @@ export function SplitBillModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#231915]/55 p-3 backdrop-blur-[3px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

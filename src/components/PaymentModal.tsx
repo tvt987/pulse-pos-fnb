@@ -138,7 +138,7 @@ export function PaymentModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#231915]/55 p-3 backdrop-blur-[3px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -267,7 +267,7 @@ export function PaymentModal({
           {method === 'vietqr' && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-[224px_1fr]">
               {/* Real Offline EMVCo SVG / Live VietQR Card */}
-              <div className="flex flex-col items-center rounded-2xl border bg-white p-3 text-[#11151b]">
+              <div className="flex flex-col items-center rounded-2xl border border-[#E5DDD0] bg-white p-3.5 text-[#231915] shadow-sm">
                 <div className="mb-2 flex w-full items-center justify-between text-[10px] font-extrabold tracking-wider">
                   <span className="text-[#c9192e]">VIETQR · NAPAS 247</span>
                   <span className="rounded bg-[#b91c1c] px-1.5 py-0.5 font-mono-num text-white">
@@ -276,15 +276,15 @@ export function PaymentModal({
                 </div>
 
                 {/* Offline vs Live Mode Switcher */}
-                <div className="mb-2 grid w-full grid-cols-2 gap-1 rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
+                <div className="mb-2 grid w-full grid-cols-2 gap-1 rounded-lg bg-[#F7F3EC] p-0.5 text-[10px] font-bold">
                   <button
                     type="button"
                     data-testid="qr-mode-offline"
                     onClick={() => setQrMode('offline')}
                     className={`flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 transition-all ${
                       qrMode === 'offline'
-                        ? 'bg-slate-900 text-white shadow-sm'
-                        : 'text-slate-600'
+                        ? 'bg-[#231915] text-white shadow-sm'
+                        : 'text-[#5C4C42]'
                     }`}
                   >
                     <WifiOff className="h-3 w-3 shrink-0" />
@@ -300,7 +300,7 @@ export function PaymentModal({
                     className={`flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 transition-all ${
                       qrMode === 'live'
                         ? 'bg-[#c9192e] text-white shadow-sm'
-                        : 'text-slate-600'
+                        : 'text-[#5C4C42]'
                     }`}
                   >
                     <Globe className="h-3 w-3 shrink-0" />
@@ -614,11 +614,7 @@ export function PaymentModal({
                 effectiveMemo
               )
             }
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-extrabold transition-all disabled:cursor-not-allowed disabled:opacity-45"
-            style={{
-              backgroundColor: 'var(--accent-amber)',
-              color: 'var(--accent-amber-ink)',
-            }}
+            className="btn-terracotta flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-extrabold disabled:cursor-not-allowed disabled:opacity-45"
           >
             <CheckCircle2 className="h-4 w-4" />
             <span>

@@ -133,26 +133,26 @@ export function AnalyticsWorkspace({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Header + Z-Report Export & Print Bar */}
-      <section className="pulse-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+      <section className="pulse-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 sm:p-5">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className="rounded px-2 py-0.5 font-mono-num text-[11px] font-bold"
+              className="rounded-lg px-2 py-0.5 font-mono-num text-[11px] font-extrabold"
               style={{
-                backgroundColor: 'var(--accent-amber-soft)',
-                color: 'var(--accent-amber)',
+                backgroundColor: 'var(--espresso-solid)',
+                color: 'var(--espresso-ink)',
               }}
             >
               {branch.shortCode}
             </span>
-            <h1 className="text-base font-extrabold tracking-tight sm:text-lg">
+            <h1 className="font-display text-lg font-bold tracking-tight sm:text-xl">
               {dict.analytics.title}
             </h1>
             <span
               data-testid="ledger-persisted-badge"
-              className="flex items-center gap-1 rounded-md px-2 py-0.5 font-mono-num text-[10px] font-bold"
+              className="flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono-num text-[10px] font-extrabold"
               style={{
                 backgroundColor: 'var(--accent-emerald-soft)',
                 color: 'var(--accent-emerald)',
@@ -164,7 +164,7 @@ export function AnalyticsWorkspace({
               </span>
             </span>
           </div>
-          <p className="mt-0.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
+          <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
             {dict.analytics.subtitle}
           </p>
         </div>
@@ -174,11 +174,7 @@ export function AnalyticsWorkspace({
             type="button"
             data-testid="export-csv-btn"
             onClick={handleExportCsv}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-transform active:scale-95"
-            style={{
-              backgroundColor: 'var(--accent-amber)',
-              color: 'var(--accent-amber-ink)',
-            }}
+            className="btn-terracotta flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             <span>{dict.analytics.exportCsv}</span>
@@ -188,9 +184,9 @@ export function AnalyticsWorkspace({
             type="button"
             data-testid="export-json-btn"
             onClick={handleExportJson}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold"
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors hover:opacity-90"
             style={{
-              backgroundColor: 'var(--bg-elevated)',
+              backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-strong)',
             }}
           >
@@ -203,9 +199,9 @@ export function AnalyticsWorkspace({
             type="button"
             data-testid="print-zreport-btn"
             onClick={handlePrintA4ZReport}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold"
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors hover:opacity-90"
             style={{
-              backgroundColor: 'var(--bg-elevated)',
+              backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-strong)',
             }}
           >
@@ -217,7 +213,7 @@ export function AnalyticsWorkspace({
             type="button"
             data-testid="reset-shift-btn"
             onClick={onResetShift}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold"
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors hover:opacity-90"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-subtle)',
@@ -231,8 +227,8 @@ export function AnalyticsWorkspace({
         </div>
       </section>
 
-      {/* 4 Real-Time KPI Cards */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 4 Real-Time Daylight Roastery KPI Cards */}
+      <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {[
           {
             testId: 'kpi-revenue',
@@ -240,6 +236,7 @@ export function AnalyticsWorkspace({
             value: formatMoney(analytics.totalRevenueVnd, currency, language),
             delta: '+14.2%',
             tone: 'amber' as const,
+            topBar: 'var(--accent-amber)',
           },
           {
             testId: 'kpi-orders',
@@ -247,6 +244,7 @@ export function AnalyticsWorkspace({
             value: analytics.totalOrders.toLocaleString('en-US'),
             delta: `${paidOrders.length} live`,
             tone: 'sky' as const,
+            topBar: 'var(--accent-sky)',
           },
           {
             testId: 'kpi-avg-ticket',
@@ -254,6 +252,7 @@ export function AnalyticsWorkspace({
             value: formatMoney(analytics.avgTicketVnd, currency, language),
             delta: '+6.4%',
             tone: 'emerald' as const,
+            topBar: 'var(--accent-emerald)',
           },
           {
             testId: 'kpi-sla',
@@ -261,15 +260,23 @@ export function AnalyticsWorkspace({
             value: `${analytics.slaAttainmentPercent}%`,
             delta: 'Target >= 92%',
             tone: 'emerald' as const,
+            topBar: 'var(--accent-emerald)',
           },
         ].map((kpi) => (
-          <div key={kpi.testId} className="pulse-panel rounded-2xl p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+          <div
+            key={kpi.testId}
+            className="pulse-panel relative overflow-hidden rounded-2xl p-4"
+          >
+            <div
+              className="absolute inset-x-0 top-0 h-1"
+              style={{ backgroundColor: kpi.topBar }}
+            />
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <span className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
                 {kpi.label}
               </span>
               <span
-                className="flex items-center gap-0.5 rounded-md px-2 py-0.5 font-mono-num text-[10px] font-bold"
+                className="flex items-center gap-0.5 rounded-full px-2 py-0.5 font-mono-num text-[10px] font-extrabold"
                 style={{
                   backgroundColor:
                     kpi.tone === 'amber'
@@ -302,10 +309,10 @@ export function AnalyticsWorkspace({
       {/* Charts Row: SVG Hourly Revenue + Top SKU & Payment Mix */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* SVG Hourly Revenue Bar Chart */}
-        <section className="pulse-panel rounded-2xl p-4 xl:col-span-7">
+        <section className="pulse-panel rounded-2xl p-4 sm:p-5 xl:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="flex items-center gap-2 text-sm font-bold">
+              <h2 className="flex items-center gap-2 text-sm font-extrabold">
                 <TrendingUp className="h-4 w-4" style={{ color: 'var(--accent-amber)' }} />
                 <span>{dict.analytics.hourlyChartTitle}</span>
               </h2>
@@ -335,7 +342,7 @@ export function AnalyticsWorkspace({
                 >
                   {formatMoney(activePoint.revenueVnd, currency, language)}{' '}
                   <span
-                    className="text-[11px] font-medium"
+                    className="text-[11px] font-semibold"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     ({activePoint.orders})
@@ -354,12 +361,12 @@ export function AnalyticsWorkspace({
             >
               <defs>
                 <linearGradient id="pulseBarPeak" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#f59e0b" />
-                  <stop offset="100%" stopColor="#b45309" stopOpacity="0.65" />
+                  <stop offset="0%" stopColor="#C85A32" />
+                  <stop offset="100%" stopColor="#E07D54" stopOpacity="0.78" />
                 </linearGradient>
                 <linearGradient id="pulseBarStd" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.88" />
-                  <stop offset="100%" stopColor="#0284c7" stopOpacity="0.35" />
+                  <stop offset="0%" stopColor="#2D6A4F" stopOpacity="0.92" />
+                  <stop offset="100%" stopColor="#52997A" stopOpacity="0.45" />
                 </linearGradient>
               </defs>
 
@@ -413,11 +420,11 @@ export function AnalyticsWorkspace({
                       y={y}
                       width={barW}
                       height={barH}
-                      rx={6}
+                      rx={7}
                       fill={point.isPeak ? 'url(#pulseBarPeak)' : 'url(#pulseBarStd)'}
-                      opacity={isSelected ? 1 : 0.8}
+                      opacity={isSelected ? 1 : 0.84}
                       stroke={isSelected ? 'var(--text-primary)' : 'none'}
-                      strokeWidth={isSelected ? 1.2 : 0}
+                      strokeWidth={isSelected ? 1.5 : 0}
                     />
                     <text
                       x={x + barW / 2}
@@ -425,7 +432,7 @@ export function AnalyticsWorkspace({
                       textAnchor="middle"
                       fill={point.isPeak ? 'var(--accent-amber)' : 'var(--text-secondary)'}
                       fontSize="10.5"
-                      fontWeight={point.isPeak ? '700' : '500'}
+                      fontWeight={point.isPeak ? '700' : '600'}
                       fontFamily="JetBrains Mono, monospace"
                     >
                       {point.label}
@@ -438,9 +445,9 @@ export function AnalyticsWorkspace({
         </section>
 
         {/* Top-Selling SKUs + Payment Method Mix */}
-        <section className="pulse-panel flex flex-col justify-between gap-4 rounded-2xl p-4 xl:col-span-5">
+        <section className="pulse-panel flex flex-col justify-between gap-4 rounded-2xl p-4 sm:p-5 xl:col-span-5">
           <div>
-            <h2 className="text-sm font-bold">{dict.analytics.topSkuTitle}</h2>
+            <h2 className="text-sm font-extrabold">{dict.analytics.topSkuTitle}</h2>
             <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
               {dict.analytics.topSkuSub}
             </p>
@@ -454,17 +461,17 @@ export function AnalyticsWorkspace({
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className="w-4 font-mono-num text-[11px] font-bold"
+                          className="w-5 font-mono-num text-[11px] font-extrabold"
                           style={{
                             color: idx === 0 ? 'var(--accent-amber)' : 'var(--text-muted)',
                           }}
                         >
                           0{idx + 1}
                         </span>
-                        <span className="truncate font-semibold">{sku.name[language]}</span>
+                        <span className="truncate font-bold">{sku.name[language]}</span>
                       </div>
                       <div className="shrink-0 font-mono-num text-[11px]">
-                        <span className="font-bold">
+                        <span className="font-extrabold">
                           {formatCompactMoney(sku.revenueVnd, currency)}
                         </span>
                         <span className="ml-1.5" style={{ color: 'var(--text-muted)' }}>
@@ -473,7 +480,7 @@ export function AnalyticsWorkspace({
                       </div>
                     </div>
                     <div
-                      className="mt-1 h-1.5 w-full overflow-hidden rounded-full"
+                      className="mt-1.5 h-2 w-full overflow-hidden rounded-full"
                       style={{ backgroundColor: 'var(--bg-inset)' }}
                     >
                       <div
@@ -496,10 +503,10 @@ export function AnalyticsWorkspace({
           </div>
 
           {/* Payment Tender Mix */}
-          <div className="border-t pt-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="text-xs font-bold">{dict.analytics.paymentMixTitle}</div>
+          <div className="border-t pt-4" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="text-xs font-extrabold">{dict.analytics.paymentMixTitle}</div>
             <div
-              className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full"
+              className="mt-2 flex h-3 w-full overflow-hidden rounded-full"
               style={{ backgroundColor: 'var(--bg-inset)' }}
             >
               {analytics.paymentMix.map((pm) => (
@@ -521,7 +528,7 @@ export function AnalyticsWorkspace({
               {analytics.paymentMix.map((pm) => (
                 <div
                   key={pm.method}
-                  className="rounded-lg border px-2 py-1.5"
+                  className="rounded-xl border px-2.5 py-2"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--border-subtle)',
@@ -543,10 +550,10 @@ export function AnalyticsWorkspace({
       {/* Bottom Row: Live Ingredient Inventory + Recent Settled Receipts */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Live Ingredient Inventory Stock Tracker */}
-        <section className="pulse-panel rounded-2xl p-4 xl:col-span-7">
+        <section className="pulse-panel rounded-2xl p-4 sm:p-5 xl:col-span-7">
           <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="flex items-center gap-2 text-sm font-bold">
+              <h2 className="flex items-center gap-2 text-sm font-extrabold">
                 <Package className="h-4 w-4" style={{ color: 'var(--accent-amber)' }} />
                 <span>{dict.analytics.inventoryTitle}</span>
               </h2>
@@ -556,7 +563,7 @@ export function AnalyticsWorkspace({
             </div>
             {analytics.lowStockCount > 0 && (
               <span
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1 font-mono-num text-[11px] font-bold"
+                className="flex items-center gap-1 rounded-full px-2.5 py-1 font-mono-num text-[11px] font-extrabold"
                 style={{
                   backgroundColor: 'var(--accent-rose-soft)',
                   color: 'var(--accent-rose)',
@@ -575,7 +582,7 @@ export function AnalyticsWorkspace({
           {purchaseOrder.totalLines > 0 && (
             <div
               data-testid="auto-po-banner"
-              className="mb-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 p-3.5"
               style={{
                 backgroundColor: 'var(--accent-amber-soft)',
                 borderColor: 'var(--accent-amber)',
@@ -591,9 +598,10 @@ export function AnalyticsWorkspace({
                     {dict.analytics.poBannerTitle}
                   </span>
                   <span
-                    className="rounded px-1.5 py-0.5 font-mono-num text-[10px] font-bold"
+                    className="rounded-md border px-2 py-0.5 font-mono-num text-[10px] font-extrabold"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
                       color: 'var(--accent-amber)',
                     }}
                   >
@@ -611,11 +619,7 @@ export function AnalyticsWorkspace({
                   type="button"
                   data-testid="export-po-csv-btn"
                   onClick={handleExportPoCsv}
-                  className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold transition-transform active:scale-95"
-                  style={{
-                    backgroundColor: 'var(--accent-amber)',
-                    color: 'var(--accent-amber-ink)',
-                  }}
+                  className="btn-terracotta flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-extrabold"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" />
                   <span>{dict.analytics.poExportCsv}</span>
@@ -638,11 +642,11 @@ export function AnalyticsWorkspace({
                   type="button"
                   data-testid="restock-all-low-btn"
                   onClick={onRestockAllLow}
-                  className="flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold"
+                  className="flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold"
                   style={{
-                    backgroundColor: 'var(--bg-surface)',
+                    backgroundColor: 'var(--accent-emerald)',
                     borderColor: 'var(--accent-emerald)',
-                    color: 'var(--accent-emerald)',
+                    color: '#FFFFFF',
                   }}
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -661,13 +665,13 @@ export function AnalyticsWorkspace({
                 status === 'critical'
                   ? 'var(--accent-rose)'
                   : status === 'low'
-                    ? 'var(--accent-amber)'
+                    ? 'var(--accent-caramel)'
                     : 'var(--accent-emerald)';
               const statusBg =
                 status === 'critical'
                   ? 'var(--accent-rose-soft)'
                   : status === 'low'
-                    ? 'var(--accent-amber-soft)'
+                    ? 'var(--accent-caramel-soft)'
                     : 'var(--accent-emerald-soft)';
 
               return (
@@ -681,7 +685,7 @@ export function AnalyticsWorkspace({
                       status === 'critical'
                         ? 'var(--accent-rose)'
                         : status === 'low'
-                          ? 'var(--accent-amber)'
+                          ? 'var(--accent-caramel)'
                           : 'var(--border-subtle)',
                   }}
                 >
@@ -695,13 +699,13 @@ export function AnalyticsWorkspace({
                           {item.sku}
                         </span>
                         <span
-                          className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                          className="rounded-full px-2 py-0.5 text-[10px] font-extrabold"
                           style={{ backgroundColor: statusBg, color: statusColor }}
                         >
                           {dict.analytics.stockStatus[status]}
                         </span>
                       </div>
-                      <div className="mt-1 truncate text-xs font-bold">
+                      <div className="mt-1 truncate text-xs font-extrabold">
                         {item.name[language]}
                       </div>
                     </div>
@@ -710,7 +714,7 @@ export function AnalyticsWorkspace({
                       type="button"
                       data-testid={`restock-${item.id}`}
                       onClick={() => onRestock(item.id)}
-                      className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-bold transition-colors"
+                      className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold transition-colors hover:opacity-85"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
                         borderColor: 'var(--border-strong)',
@@ -731,7 +735,7 @@ export function AnalyticsWorkspace({
                   </div>
 
                   <div
-                    className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full"
+                    className="mt-1.5 h-2 w-full overflow-hidden rounded-full"
                     style={{ backgroundColor: 'var(--bg-inset)' }}
                   >
                     <div
@@ -746,9 +750,9 @@ export function AnalyticsWorkspace({
         </section>
 
         {/* Recent Settled Orders Ledger */}
-        <section className="pulse-panel rounded-2xl p-4 xl:col-span-5">
+        <section className="pulse-panel rounded-2xl p-4 sm:p-5 xl:col-span-5">
           <div className="mb-3.5">
-            <h2 className="flex items-center gap-2 text-sm font-bold">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold">
               <Receipt className="h-4 w-4" style={{ color: 'var(--accent-emerald)' }} />
               <span>{dict.analytics.recentOrdersTitle}</span>
             </h2>
@@ -763,7 +767,7 @@ export function AnalyticsWorkspace({
                 key={order.orderCode}
                 type="button"
                 onClick={() => onInspectReceipt(order)}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors"
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-all hover:translate-y-[-1px]"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border-subtle)',
@@ -775,9 +779,10 @@ export function AnalyticsWorkspace({
                       {order.orderCode}
                     </span>
                     <span
-                      className="rounded px-1.5 py-0.5 font-mono-num text-[10px] font-bold uppercase"
+                      className="rounded-md border px-1.5 py-0.5 font-mono-num text-[10px] font-bold uppercase"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
                         color: 'var(--text-secondary)',
                       }}
                     >
@@ -801,7 +806,7 @@ export function AnalyticsWorkspace({
                     {formatMoney(order.pricing.grandTotalVnd, currency, language)}
                   </div>
                   <div
-                    className="mt-0.5 flex items-center justify-end gap-1 text-[10px] font-semibold"
+                    className="mt-0.5 flex items-center justify-end gap-1 text-[10px] font-bold"
                     style={{ color: 'var(--accent-emerald)' }}
                   >
                     <CheckCircle2 className="h-3 w-3" />

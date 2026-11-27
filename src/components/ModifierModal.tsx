@@ -86,7 +86,7 @@ export function ModifierModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#231915]/55 p-3 backdrop-blur-[3px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -368,11 +368,7 @@ export function ModifierModal({
               onConfirm(item, quantity, chosenModifiers, note);
               onClose();
             }}
-            className="flex flex-1 cursor-pointer items-center justify-between rounded-xl px-4 py-2.5 text-sm font-bold transition-transform active:scale-[0.99]"
-            style={{
-              backgroundColor: 'var(--accent-amber)',
-              color: 'var(--accent-amber-ink)',
-            }}
+            className="btn-terracotta flex flex-1 cursor-pointer items-center justify-between rounded-xl px-4 py-3 text-sm font-extrabold"
           >
             <span>{dict.modifierModal.addToOrder}</span>
             <span className="font-mono-num">
