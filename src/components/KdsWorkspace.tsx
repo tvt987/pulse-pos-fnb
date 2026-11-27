@@ -10,6 +10,7 @@ import {
   Flame,
   Play,
   Plus,
+  QrCode,
   ShoppingBag,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ interface KdsWorkspaceProps {
   onAdvanceTicket: (ticketId: string, nextStatus: KdsStatus) => void;
   onToggleItem: (ticketId: string, lineId: string) => void;
   onSimulateDelivery: () => void;
+  onOpenTableQr: () => void;
 }
 
 export function KdsWorkspace({
@@ -42,6 +44,7 @@ export function KdsWorkspace({
   onAdvanceTicket,
   onToggleItem,
   onSimulateDelivery,
+  onOpenTableQr,
 }: KdsWorkspaceProps) {
   const [stationFilter, setStationFilter] = useState<'all' | KitchenStation>('all');
 
@@ -116,19 +119,35 @@ export function KdsWorkspace({
             </p>
           </div>
 
-          <button
-            type="button"
-            data-testid="simulate-delivery-btn"
-            onClick={onSimulateDelivery}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-transform active:scale-95"
-            style={{
-              backgroundColor: 'var(--accent-amber)',
-              color: 'var(--accent-amber-ink)',
-            }}
-          >
-            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-            <span>{dict.kds.simulateOrder.replace(/^\+\s*/, '')}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenTableQr}
+              className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-transform active:scale-95"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--accent-sky)',
+              }}
+            >
+              <QrCode className="h-3.5 w-3.5" />
+              <span>{dict.tableQr.triggerBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="simulate-delivery-btn"
+              onClick={onSimulateDelivery}
+              className="flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-transform active:scale-95"
+              style={{
+                backgroundColor: 'var(--accent-amber)',
+                color: 'var(--accent-amber-ink)',
+              }}
+            >
+              <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+              <span>{dict.kds.simulateOrder.replace(/^\+\s*/, '')}</span>
+            </button>
+          </div>
         </div>
 
         {/* Metrics Row */}
@@ -318,6 +337,18 @@ export function KdsWorkspace({
                                   >
                                     <AlertTriangle className="h-2.5 w-2.5" />
                                     {dict.kds.rushBadge}
+                                  </span>
+                                )}
+                                {ticket.source === 'table-qr' && (
+                                  <span
+                                    className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-extrabold"
+                                    style={{
+                                      backgroundColor: 'var(--accent-sky-soft)',
+                                      color: 'var(--accent-sky)',
+                                    }}
+                                  >
+                                    <QrCode className="h-2.5 w-2.5" />
+                                    {dict.kds.qrSelfOrderBadge}
                                   </span>
                                 )}
                                 <span

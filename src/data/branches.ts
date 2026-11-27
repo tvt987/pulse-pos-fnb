@@ -19,9 +19,11 @@ export const BRANCH_PROFILES: Record<BranchId, BranchProfile> = {
     address: '68 Nguyễn Huệ, P. Bến Nghé, Quận 1, TP.HCM',
     phone: '028 3824 9102',
     cashierName: 'Minh Khôi (Ca Sáng)',
-    bankCode: 'VCB',
-    bankAccountNo: '102899467024',
-    bankAccountName: 'PULSE COFFEE ROASTERS Q1',
+    bankCode: 'TCB',
+    bankBin: '970407',
+    bankName: 'Techcombank',
+    bankAccountNo: '19077742964012',
+    bankAccountName: 'TRUONG VAN TINH',
     taxId: '0318492011-001',
     shiftStartHour: 7,
     hourlySeed: [
@@ -43,8 +45,10 @@ export const BRANCH_PROFILES: Record<BranchId, BranchProfile> = {
     phone: '028 3744 8219',
     cashierName: 'Thảo Vy (Ca Sáng)',
     bankCode: 'TCB',
-    bankAccountNo: '190388467024',
-    bankAccountName: 'PULSE BISTRO THAO DIEN',
+    bankBin: '970407',
+    bankName: 'Techcombank',
+    bankAccountNo: '19077742964012',
+    bankAccountName: 'TRUONG VAN TINH',
     taxId: '0318492011-002',
     shiftStartHour: 7,
     hourlySeed: [
@@ -65,9 +69,11 @@ export const BRANCH_PROFILES: Record<BranchId, BranchProfile> = {
     address: '105 Tôn Dật Tiên, P. Tân Phú, Quận 7, TP.HCM',
     phone: '028 5412 6608',
     cashierName: 'Gia Bảo (Ca Sáng)',
-    bankCode: 'MB',
-    bankAccountNo: '88868467024',
-    bankAccountName: 'PULSE ROASTERY PMH Q7',
+    bankCode: 'TCB',
+    bankBin: '970407',
+    bankName: 'Techcombank',
+    bankAccountNo: '19077742964012',
+    bankAccountName: 'TRUONG VAN TINH',
     taxId: '0318492011-003',
     shiftStartHour: 7,
     hourlySeed: [
@@ -662,6 +668,7 @@ export function createInitialBranchState(branchId: BranchId, nowMs: number): Bra
       changeDueVnd: Math.max(0, tendered - pricing.grandTotalVnd),
       prepDurationSeconds: spec.prepSec,
       slaMet: spec.prepSec <= 360,
+      orderMemo: `PULSEPOS ${profile.shortCode.replace(/[^A-Z0-9]/gi, '')} POS${seqBase - spec.codeOffset} ${spec.tableId}`,
     };
   });
 

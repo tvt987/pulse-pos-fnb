@@ -3,14 +3,14 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  base: '/pulse-pos-fnb/',
+  base: './',
   plugins: [react(), tailwindcss()],
   build: {
     chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
         manualChunks: {
-          vendor: ['react', 'react-dom', 'lucide-react'],
+          vendor: ['react', 'react-dom', 'lucide-react', 'qrcode'],
         },
       },
     },

@@ -5,9 +5,11 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
+  Globe,
   QrCode,
   ShieldCheck,
   Wifi,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type {
@@ -18,30 +20,42 @@ import type {
 } from '../types/pos';
 import type { Dictionary } from '../data/i18n';
 import {
-  buildVietQrMatrix,
-  buildVietQrPayload,
   calculateCashChange,
   suggestCashDenominations,
 } from '../engines/paymentEngine';
+import {
+  buildAutoFillOrderMemo,
+  buildEmvcoVietQrString,
+  buildLiveVietQrImageUrl,
+  sanitizeOrderMemo,
+  verifyEmvcoCrc,
+} from '../engines/vietQrEngine';
 import { formatMoney } from '../engines/pricingEngine';
+import { QrCodeSvg } from './QrCodeSvg';
 
 interface PaymentModalProps {
   open: boolean;
   onClose: () => void;
   orderCode: string;
+  tableCode: string;
   tableLabel: string;
   grandTotalVnd: number;
   branch: BranchProfile;
   dict: Dictionary;
   language: Language;
   currency: Currency;
-  onConfirmPayment: (method: PaymentMethod, amountTenderedVnd: number) => void;
+  onConfirmPayment: (
+    method: PaymentMethod,
+    amountTenderedVnd: number,
+    orderMemo: string
+  ) => void;
 }
 
 export function PaymentModal({
   open,
   onClose,
   orderCode,
+  tableCode,
   tableLabel,
   grandTotalVnd,
   branch,
@@ -51,6 +65,9 @@ export function PaymentModal({
   onConfirmPayment,
 }: PaymentModalProps) {
   const [method, setMethod] = useState<PaymentMethod>('vietqr');
+  const [qrMode, setQrMode] = useState<'offline' | 'live'>('offline');
+  const [liveImgError, setLiveImgError] = useState<boolean>(false);
+  const [orderMemo, setOrderMemo] = useState<string>('');
   const [cashTenderedVnd, setCashTenderedVnd] = useState<number>(grandTotalVnd);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
@@ -58,9 +75,12 @@ export function PaymentModal({
     if (open) {
       const suggestions = suggestCashDenominations(grandTotalVnd);
       setCashTenderedVnd(suggestions[Math.min(1, suggestions.length - 1)] ?? grandTotalVnd);
+      setOrderMemo(buildAutoFillOrderMemo(branch.shortCode, orderCode, tableCode));
+      setQrMode('offline');
+      setLiveImgError(false);
       setCopiedField(null);
     }
-  }, [open, grandTotalVnd]);
+  }, [open, grandTotalVnd, branch.shortCode, orderCode, tableCode]);
 
   const denominations = useMemo(
     () => suggestCashDenominations(grandTotalVnd),
@@ -72,12 +92,37 @@ export function PaymentModal({
     [grandTotalVnd, cashTenderedVnd]
   );
 
-  const qrPayload = useMemo(
-    () => buildVietQrPayload(branch, orderCode, grandTotalVnd),
-    [branch, orderCode, grandTotalVnd]
+  const effectiveMemo = useMemo(() => {
+    const cleaned = sanitizeOrderMemo(orderMemo, 45);
+    return cleaned || buildAutoFillOrderMemo(branch.shortCode, orderCode, tableCode);
+  }, [orderMemo, branch.shortCode, orderCode, tableCode]);
+
+  const emvcoPayload = useMemo(
+    () =>
+      buildEmvcoVietQrString({
+        bankBin: branch.bankBin,
+        accountNo: branch.bankAccountNo,
+        amountVnd: grandTotalVnd,
+        memo: effectiveMemo,
+      }),
+    [branch.bankBin, branch.bankAccountNo, grandTotalVnd, effectiveMemo]
   );
 
-  const qrMatrix = useMemo(() => buildVietQrMatrix(qrPayload, 25), [qrPayload]);
+  const emvcoCrc = emvcoPayload.slice(-4);
+  const emvcoValid = useMemo(() => verifyEmvcoCrc(emvcoPayload), [emvcoPayload]);
+
+  const liveVietQrUrl = useMemo(
+    () =>
+      buildLiveVietQrImageUrl({
+        bankBin: branch.bankBin,
+        accountNo: branch.bankAccountNo,
+        accountName: branch.bankAccountName,
+        amountVnd: grandTotalVnd,
+        memo: effectiveMemo,
+        template: 'compact2',
+      }),
+    [branch.bankBin, branch.bankAccountNo, branch.bankAccountName, grandTotalVnd, effectiveMemo]
+  );
 
   if (!open) return null;
 
@@ -100,7 +145,7 @@ export function PaymentModal({
       aria-label={dict.paymentModal.title}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border"
+        className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-strong)',
@@ -220,50 +265,79 @@ export function PaymentModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4">
           {method === 'vietqr' && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[200px_1fr]">
-              {/* Dynamic SVG QR Matrix */}
-              <div className="flex flex-col items-center justify-center rounded-2xl border bg-white p-3.5 text-[#11151b]">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[224px_1fr]">
+              {/* Real Offline EMVCo SVG / Live VietQR Card */}
+              <div className="flex flex-col items-center rounded-2xl border bg-white p-3 text-[#11151b]">
                 <div className="mb-2 flex w-full items-center justify-between text-[10px] font-extrabold tracking-wider">
-                  <span className="text-[#c9192e]">VIETQR</span>
-                  <span className="rounded bg-[#0f172a] px-1.5 py-0.5 font-mono-num text-white">
-                    {branch.bankCode}
+                  <span className="text-[#c9192e]">VIETQR · NAPAS 247</span>
+                  <span className="rounded bg-[#b91c1c] px-1.5 py-0.5 font-mono-num text-white">
+                    {branch.bankCode} {branch.bankBin}
                   </span>
                 </div>
-                <svg
-                  viewBox={`0 0 ${qrMatrix.length + 2} ${qrMatrix.length + 2}`}
-                  className="h-40 w-40"
-                  role="img"
-                  aria-label={`VietQR ${orderCode}`}
-                >
-                  <rect
-                    x="0"
-                    y="0"
-                    width={qrMatrix.length + 2}
-                    height={qrMatrix.length + 2}
-                    fill="#ffffff"
+
+                {/* Offline vs Live Mode Switcher */}
+                <div className="mb-2 grid w-full grid-cols-2 gap-1 rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
+                  <button
+                    type="button"
+                    data-testid="qr-mode-offline"
+                    onClick={() => setQrMode('offline')}
+                    className={`flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 transition-all ${
+                      qrMode === 'offline'
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    <WifiOff className="h-3 w-3 shrink-0" />
+                    <span>{dict.paymentModal.qrModeOffline}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="qr-mode-live"
+                    onClick={() => {
+                      setLiveImgError(false);
+                      setQrMode('live');
+                    }}
+                    className={`flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 transition-all ${
+                      qrMode === 'live'
+                        ? 'bg-[#c9192e] text-white shadow-sm'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    <Globe className="h-3 w-3 shrink-0" />
+                    <span>{dict.paymentModal.qrModeLive}</span>
+                  </button>
+                </div>
+
+                {qrMode === 'live' && !liveImgError ? (
+                  <img
+                    src={liveVietQrUrl}
+                    alt={`Live Techcombank VietQR ${orderCode}`}
+                    onError={() => setLiveImgError(true)}
+                    className="h-44 w-44 rounded-lg object-contain"
                   />
-                  {qrMatrix.map((row, rIdx) =>
-                    row.map((on, cIdx) =>
-                      on ? (
-                        <rect
-                          key={`${rIdx}-${cIdx}`}
-                          x={cIdx + 1}
-                          y={rIdx + 1}
-                          width={0.95}
-                          height={0.95}
-                          rx={0.14}
-                          fill="#0f172a"
-                        />
-                      ) : null
-                    )
-                  )}
-                </svg>
-                <div className="mt-2 font-mono-num text-[11px] font-bold text-[#0f172a]">
-                  {orderCode} · NAPAS 247
+                ) : (
+                  <QrCodeSvg
+                    value={emvcoPayload}
+                    className="h-44 w-44"
+                    ariaLabel={`Offline EMVCo VietQR ${orderCode}`}
+                  />
+                )}
+
+                {qrMode === 'live' && liveImgError && (
+                  <div className="mt-1 text-center text-[9.5px] font-semibold text-amber-700">
+                    {dict.paymentModal.qrLiveFallback}
+                  </div>
+                )}
+
+                <div className="mt-2 flex w-full items-center justify-between border-t border-slate-200 pt-2 font-mono-num text-[10px] font-bold text-slate-700">
+                  <span>{emvcoValid ? dict.paymentModal.emvcoVerified : 'EMVCo'}</span>
+                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700">
+                    CRC {emvcoCrc}
+                  </span>
                 </div>
               </div>
 
-              {/* Transfer Details */}
+              {/* Techcombank Settlement Details + Auto-Fill Order Memo */}
               <div className="flex flex-col justify-between space-y-3">
                 <div>
                   <div className="text-sm font-bold">{dict.paymentModal.qrTitle}</div>
@@ -280,9 +354,14 @@ export function PaymentModal({
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span style={{ color: 'var(--text-muted)' }}>{dict.paymentModal.bankLabel}</span>
-                    <span className="font-mono-num font-bold">{branch.bankCode} · VietQR 24/7</span>
+                    <span style={{ color: 'var(--text-muted)' }}>
+                      {dict.paymentModal.bankLabel}
+                    </span>
+                    <span className="font-mono-num font-bold">
+                      {branch.bankName} ({branch.bankCode} · {branch.bankBin})
+                    </span>
                   </div>
+
                   <div className="flex items-center justify-between gap-2">
                     <span style={{ color: 'var(--text-muted)' }}>
                       {dict.paymentModal.accountNoLabel}
@@ -290,7 +369,7 @@ export function PaymentModal({
                     <button
                       type="button"
                       onClick={() => copyText('acct', branch.bankAccountNo)}
-                      className="flex cursor-pointer items-center gap-1.5 font-mono-num font-bold"
+                      className="flex cursor-pointer items-center gap-1.5 font-mono-num font-extrabold"
                     >
                       <span>{branch.bankAccountNo}</span>
                       {copiedField === 'acct' ? (
@@ -300,35 +379,78 @@ export function PaymentModal({
                       )}
                     </button>
                   </div>
+
                   <div className="flex items-center justify-between gap-2">
                     <span style={{ color: 'var(--text-muted)' }}>
                       {dict.paymentModal.accountNameLabel}
                     </span>
-                    <span className="truncate font-semibold">{branch.bankAccountName}</span>
+                    <span className="font-mono-num font-extrabold">{branch.bankAccountName}</span>
                   </div>
+
+                  {/* Editable Auto-Fill Order Memo */}
                   <div
-                    className="flex items-center justify-between gap-2 border-t pt-2"
+                    className="space-y-1.5 border-t pt-2"
                     style={{ borderColor: 'var(--border-subtle)' }}
                   >
-                    <span style={{ color: 'var(--text-muted)' }}>
-                      {dict.paymentModal.transferNoteLabel}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => copyText('ref', orderCode)}
-                      className="flex cursor-pointer items-center gap-1.5 rounded px-2 py-0.5 font-mono-num font-bold"
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="vietqr-memo-input"
+                        className="text-[11px] font-semibold"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {dict.paymentModal.transferNoteLabel}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => copyText('ref', effectiveMemo)}
+                        className="flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-bold"
+                        style={{
+                          backgroundColor: 'var(--accent-amber-soft)',
+                          color: 'var(--accent-amber)',
+                        }}
+                      >
+                        {copiedField === 'ref' ? (
+                          <>
+                            <Check className="h-3 w-3" />
+                            <span>{dict.paymentModal.copied}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            <span>{dict.paymentModal.copy}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <input
+                      id="vietqr-memo-input"
+                      data-testid="vietqr-memo-input"
+                      type="text"
+                      maxLength={45}
+                      value={orderMemo}
+                      onChange={(e) => setOrderMemo(e.target.value)}
+                      className="w-full rounded-lg border px-2.5 py-1.5 font-mono-num text-xs font-bold uppercase outline-none"
                       style={{
-                        backgroundColor: 'var(--accent-amber-soft)',
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-strong)',
                         color: 'var(--accent-amber)',
                       }}
-                    >
-                      <span>{orderCode}</span>
-                      {copiedField === 'ref' ? (
-                        <Check className="h-3.5 w-3.5" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                    </button>
+                    />
+                    <div className="flex items-center justify-between gap-2 text-[10px]">
+                      <span style={{ color: 'var(--text-muted)' }}>
+                        {dict.paymentModal.autoFillHint}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copyText('emv', emvcoPayload)}
+                        className="shrink-0 cursor-pointer font-mono-num font-semibold underline"
+                        style={{ color: 'var(--accent-sky)' }}
+                      >
+                        {copiedField === 'emv'
+                          ? dict.paymentModal.copied
+                          : dict.paymentModal.copyEmvco}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -486,7 +608,11 @@ export function PaymentModal({
             data-testid="confirm-payment-btn"
             disabled={!canConfirm}
             onClick={() =>
-              onConfirmPayment(method, method === 'cash' ? cashTenderedVnd : grandTotalVnd)
+              onConfirmPayment(
+                method,
+                method === 'cash' ? cashTenderedVnd : grandTotalVnd,
+                effectiveMemo
+              )
             }
             className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-extrabold transition-all disabled:cursor-not-allowed disabled:opacity-45"
             style={{

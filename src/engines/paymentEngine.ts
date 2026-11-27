@@ -317,6 +317,12 @@ export function generateThermalReceiptText(
     );
   }
   linesOut.push(hr);
+  linesOut.push(`VietQR: ${branch.bankName} (${branch.bankBin})`);
+  linesOut.push(`STK: ${branch.bankAccountNo} - ${branch.bankAccountName}`);
+  if (order.orderMemo) {
+    linesOut.push(`Memo: ${order.orderMemo}`);
+  }
+  linesOut.push(hr);
   linesOut.push(
     lang === 'vi'
       ? '   Cam on quy khach - Hen gap lai!        '

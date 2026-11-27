@@ -6,6 +6,7 @@ import {
   Clock,
   Minus,
   Plus,
+  QrCode,
   Receipt,
   ShoppingBag,
   SlidersHorizontal,
@@ -46,6 +47,7 @@ interface PosWorkspaceProps {
   onApplyPromo: (code: string) => void;
   onToggleVat: () => void;
   onOpenSplitBill: () => void;
+  onOpenTableQr: () => void;
   onFireKdsOnly: () => void;
   onFireAndPay: () => void;
 }
@@ -73,6 +75,7 @@ export function PosWorkspace({
   onApplyPromo,
   onToggleVat,
   onOpenSplitBill,
+  onOpenTableQr,
   onFireKdsOnly,
   onFireAndPay,
 }: PosWorkspaceProps) {
@@ -144,6 +147,20 @@ export function PosWorkspace({
                   <span>{dict.tableStatus[leg.status]}</span>
                 </span>
               ))}
+              <button
+                type="button"
+                data-testid="pos-table-qr-btn"
+                onClick={onOpenTableQr}
+                className="flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition-colors hover:opacity-90"
+                style={{
+                  backgroundColor: 'var(--accent-sky-soft)',
+                  borderColor: 'var(--accent-sky)',
+                  color: 'var(--accent-sky)',
+                }}
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                <span>{dict.tableQr.triggerBtn}</span>
+              </button>
             </div>
           </div>
 
@@ -286,7 +303,7 @@ export function PosWorkspace({
                   <img
                     src={item.image}
                     alt={item.name[language]}
-                    loading="lazy"
+                    decoding="async"
                     className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${item.imageFocus ?? 'object-center'}`}
                   />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />

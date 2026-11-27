@@ -3,12 +3,17 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
+  Database,
   Download,
   FileJson,
   FileSpreadsheet,
+  FileText,
   Package,
   Plus,
+  Printer,
   Receipt,
+  RotateCcw,
+  ShoppingCart,
   TrendingUp,
 } from 'lucide-react';
 import type {
@@ -25,9 +30,12 @@ import {
   type ShiftAnalyticsSnapshot,
 } from '../engines/analyticsEngine';
 import {
+  generatePurchaseOrderCsv,
+  generatePurchaseOrderMarkdown,
   getShiftUsageAmount,
   getStockPercentage,
   getStockStatus,
+  type PurchaseOrderDocument,
 } from '../engines/inventoryEngine';
 import { formatCompactMoney, formatMoney } from '../engines/pricingEngine';
 
@@ -38,8 +46,12 @@ interface AnalyticsWorkspaceProps {
   branch: BranchProfile;
   analytics: ShiftAnalyticsSnapshot;
   inventory: InventoryItem[];
+  purchaseOrder: PurchaseOrderDocument;
   paidOrders: PaidOrderRecord[];
+  lastSavedAtMs: number;
   onRestock: (ingredientId: string) => void;
+  onRestockAllLow: () => void;
+  onResetShift: () => void;
   onInspectReceipt: (order: PaidOrderRecord) => void;
 }
 
@@ -50,8 +62,12 @@ export function AnalyticsWorkspace({
   branch,
   analytics,
   inventory,
+  purchaseOrder,
   paidOrders,
+  lastSavedAtMs,
   onRestock,
+  onRestockAllLow,
+  onResetShift,
   onInspectReceipt,
 }: AnalyticsWorkspaceProps) {
   const [hoveredHour, setHoveredHour] = useState<number | null>(null);
@@ -65,6 +81,12 @@ export function AnalyticsWorkspace({
     1,
     ...analytics.hourlySeries.map((h) => h.revenueVnd)
   );
+
+  const savedClock = new Date(lastSavedAtMs).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 
   const downloadFile = (content: string, filename: string, mime: string) => {
     const blob = new Blob([content], { type: mime });
@@ -92,12 +114,30 @@ export function AnalyticsWorkspace({
     );
   };
 
+  const handlePrintA4ZReport = () => {
+    document.documentElement.setAttribute('data-print-mode', 'z-report');
+    window.print();
+    window.setTimeout(() => {
+      document.documentElement.removeAttribute('data-print-mode');
+    }, 300);
+  };
+
+  const handleExportPoCsv = () => {
+    const csv = generatePurchaseOrderCsv(purchaseOrder);
+    downloadFile(csv, `${purchaseOrder.poNumber}.csv`, 'text/csv;charset=utf-8');
+  };
+
+  const handleExportPoMd = () => {
+    const md = generatePurchaseOrderMarkdown(purchaseOrder, language);
+    downloadFile(md, `${purchaseOrder.poNumber}.md`, 'text/markdown;charset=utf-8');
+  };
+
   return (
     <div className="space-y-4">
-      {/* Header + Z-Report Export Bar */}
+      {/* Header + Z-Report Export & Print Bar */}
       <section className="pulse-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span
               className="rounded px-2 py-0.5 font-mono-num text-[11px] font-bold"
               style={{
@@ -110,6 +150,19 @@ export function AnalyticsWorkspace({
             <h1 className="text-base font-extrabold tracking-tight sm:text-lg">
               {dict.analytics.title}
             </h1>
+            <span
+              data-testid="ledger-persisted-badge"
+              className="flex items-center gap-1 rounded-md px-2 py-0.5 font-mono-num text-[10px] font-bold"
+              style={{
+                backgroundColor: 'var(--accent-emerald-soft)',
+                color: 'var(--accent-emerald)',
+              }}
+            >
+              <Database className="h-3 w-3" />
+              <span>
+                {dict.analytics.ledgerPersistedBadge} · {savedClock}
+              </span>
+            </span>
           </div>
           <p className="mt-0.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
             {dict.analytics.subtitle}
@@ -135,7 +188,7 @@ export function AnalyticsWorkspace({
             type="button"
             data-testid="export-json-btn"
             onClick={handleExportJson}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold"
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-strong)',
@@ -144,6 +197,36 @@ export function AnalyticsWorkspace({
             <FileJson className="h-3.5 w-3.5" style={{ color: 'var(--accent-sky)' }} />
             <span>{dict.analytics.exportJson}</span>
             <Download className="h-3 w-3" style={{ color: 'var(--text-muted)' }} />
+          </button>
+
+          <button
+            type="button"
+            data-testid="print-zreport-btn"
+            onClick={handlePrintA4ZReport}
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-strong)',
+            }}
+          >
+            <Printer className="h-3.5 w-3.5" style={{ color: 'var(--accent-emerald)' }} />
+            <span>{dict.analytics.printZReport}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="reset-shift-btn"
+            onClick={onResetShift}
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+            title={dict.analytics.resetShiftBtn}
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{dict.analytics.resetShiftBtn}</span>
           </button>
         </div>
       </section>
@@ -488,6 +571,87 @@ export function AnalyticsWorkspace({
             )}
           </div>
 
+          {/* 1-Click Restock Auto-Purchase-Order Generator Banner */}
+          {purchaseOrder.totalLines > 0 && (
+            <div
+              data-testid="auto-po-banner"
+              className="mb-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
+              style={{
+                backgroundColor: 'var(--accent-amber-soft)',
+                borderColor: 'var(--accent-amber)',
+              }}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <ShoppingCart
+                    className="h-4 w-4 shrink-0"
+                    style={{ color: 'var(--accent-amber)' }}
+                  />
+                  <span className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                    {dict.analytics.poBannerTitle}
+                  </span>
+                  <span
+                    className="rounded px-1.5 py-0.5 font-mono-num text-[10px] font-bold"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--accent-amber)',
+                    }}
+                  >
+                    {purchaseOrder.poNumber} ·{' '}
+                    {formatMoney(purchaseOrder.totalEstimatedCostVnd, currency, language)}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {dict.analytics.poBannerSub}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="export-po-csv-btn"
+                  onClick={handleExportPoCsv}
+                  className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold transition-transform active:scale-95"
+                  style={{
+                    backgroundColor: 'var(--accent-amber)',
+                    color: 'var(--accent-amber-ink)',
+                  }}
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  <span>{dict.analytics.poExportCsv}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="export-po-md-btn"
+                  onClick={handleExportPoMd}
+                  className="flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <FileText className="h-3.5 w-3.5" style={{ color: 'var(--accent-sky)' }} />
+                  <span>{dict.analytics.poExportMd}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="restock-all-low-btn"
+                  onClick={onRestockAllLow}
+                  className="flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--accent-emerald)',
+                    color: 'var(--accent-emerald)',
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{dict.analytics.poRestockAll}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {inventory.map((item) => {
               const status = getStockStatus(item);
@@ -649,6 +813,126 @@ export function AnalyticsWorkspace({
           </div>
         </section>
       </div>
+
+      {/* Dedicated A4 Print-Only Shift Z-Report Sheet (@media print) */}
+      <section
+        id="z-report-print-root"
+        className="print-only-sheet font-mono-num text-[11px] leading-relaxed"
+        aria-hidden="true"
+      >
+        <div className="border-b-2 border-black pb-3">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="text-base font-extrabold tracking-wide">
+                PULSEPOS &amp; CLOUD F&amp;B — SHIFT Z-REPORT (A4)
+              </div>
+              <div className="font-bold">
+                {branch.name[language]} ({branch.shortCode})
+              </div>
+              <div className="text-[10px]">
+                {branch.address} · Tel: {branch.phone} · MST: {branch.taxId}
+              </div>
+            </div>
+            <div className="text-right text-[10px]">
+              <div>Cashier: {branch.cashierName}</div>
+              <div>
+                Settlement: {branch.bankName} ({branch.bankBin}) · {branch.bankAccountNo}
+              </div>
+              <div>Beneficiary: {branch.bankAccountName}</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-4 gap-3 border-b border-neutral-400 pb-3">
+          <div>
+            <div className="text-[10px] uppercase">{dict.analytics.kpis.revenue}</div>
+            <div className="text-sm font-extrabold">
+              {formatMoney(analytics.totalRevenueVnd, currency, language)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] uppercase">{dict.analytics.kpis.orders}</div>
+            <div className="text-sm font-extrabold">{analytics.totalOrders}</div>
+          </div>
+          <div>
+            <div className="text-[10px] uppercase">{dict.analytics.kpis.avgTicket}</div>
+            <div className="text-sm font-extrabold">
+              {formatMoney(analytics.avgTicketVnd, currency, language)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] uppercase">{dict.analytics.kpis.slaRate}</div>
+            <div className="text-sm font-extrabold">{analytics.slaAttainmentPercent}%</div>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <div className="mb-1.5 text-xs font-extrabold uppercase">
+            {dict.analytics.paymentMixTitle}
+          </div>
+          <table className="w-full border-collapse text-left text-[10.5px]">
+            <thead>
+              <tr className="border-b border-black">
+                <th className="py-1">Method</th>
+                <th className="py-1 text-right">Orders</th>
+                <th className="py-1 text-right">Share</th>
+                <th className="py-1 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {analytics.paymentMix.map((pm) => (
+                <tr key={pm.method} className="border-b border-neutral-300">
+                  <td className="py-1 font-bold uppercase">{pm.method}</td>
+                  <td className="py-1 text-right">{pm.count}</td>
+                  <td className="py-1 text-right">{pm.sharePercent}%</td>
+                  <td className="py-1 text-right">
+                    {formatMoney(pm.amountVnd, currency, language)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mt-4">
+          <div className="mb-1.5 text-xs font-extrabold uppercase">
+            {dict.analytics.inventoryTitle}
+          </div>
+          <table className="w-full border-collapse text-left text-[10.5px]">
+            <thead>
+              <tr className="border-b border-black">
+                <th className="py-1">SKU</th>
+                <th className="py-1">Ingredient</th>
+                <th className="py-1 text-right">Stock</th>
+                <th className="py-1 text-right">Shift Usage</th>
+                <th className="py-1 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {inventory.map((item) => (
+                <tr key={item.id} className="border-b border-neutral-300">
+                  <td className="py-1">{item.sku}</td>
+                  <td className="py-1">{item.name[language]}</td>
+                  <td className="py-1 text-right">
+                    {item.currentStock} {item.unit}
+                  </td>
+                  <td className="py-1 text-right">
+                    -{getShiftUsageAmount(item)} {item.unit}
+                  </td>
+                  <td className="py-1 text-right font-bold uppercase">
+                    {getStockStatus(item)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mt-6 flex justify-between border-t border-black pt-3 text-[10px]">
+          <span>Generated by PulsePOS &amp; Cloud F&amp;B v2.0 VIP PRO</span>
+          <span>Cashier Signature: ________________________</span>
+        </div>
+      </section>
     </div>
   );
 }

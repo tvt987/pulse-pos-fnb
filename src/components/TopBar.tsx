@@ -5,6 +5,7 @@ import {
   Command,
   LayoutGrid,
   Moon,
+  QrCode,
   Sun,
 } from 'lucide-react';
 import type {
@@ -34,6 +35,7 @@ interface TopBarProps {
   lowStockCount: number;
   nowMs: number;
   onOpenCommandPalette: () => void;
+  onOpenTableQr: () => void;
 }
 
 export function TopBar({
@@ -53,6 +55,7 @@ export function TopBar({
   lowStockCount,
   nowMs,
   onOpenCommandPalette,
+  onOpenTableQr,
 }: TopBarProps) {
   const clockStr = new Date(nowMs).toLocaleTimeString('en-GB', {
     hour: '2-digit',
@@ -260,8 +263,25 @@ export function TopBar({
             })}
           </nav>
 
-          {/* Right Utilities: Cmd+K, Currency, Lang, Theme */}
+          {/* Right Utilities: Table QR, Cmd+K, Currency, Lang, Theme */}
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenTableQr}
+              data-testid="open-table-qr-btn"
+              className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1.5 text-xs font-bold transition-colors hover:opacity-90 sm:px-2.5"
+              style={{
+                backgroundColor: 'var(--accent-sky-soft)',
+                borderColor: 'var(--accent-sky)',
+                color: 'var(--accent-sky)',
+              }}
+              title={dict.tableQr.title}
+              aria-label={dict.tableQr.triggerBtn}
+            >
+              <QrCode className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">{dict.tableQr.triggerBtn}</span>
+            </button>
+
             <button
               type="button"
               onClick={onOpenCommandPalette}
@@ -275,7 +295,7 @@ export function TopBar({
               aria-label={dict.searchShortcut}
             >
               <Command className="h-3.5 w-3.5" style={{ color: 'var(--accent-amber)' }} />
-              <span className="hidden xl:inline">{dict.searchShortcut}</span>
+              <span className="hidden 2xl:inline">{dict.searchShortcut}</span>
               <kbd
                 className="rounded border px-1 py-0.5 font-mono-num text-[10px] font-semibold"
                 style={{

@@ -1,6 +1,7 @@
 import type {
   BilingualText,
   BranchId,
+  KdsSource,
   KdsStatus,
   KdsTicket,
   OrderLine,
@@ -40,6 +41,7 @@ export interface CreateKdsTicketInput {
   tableId: string;
   tableLabel: BilingualText;
   channel: TableKind;
+  source?: KdsSource;
   lines: OrderLine[];
   nowMs: number;
   isPaid: boolean;
@@ -54,6 +56,7 @@ export function createKdsTicketFromOrder(input: CreateKdsTicketInput): KdsTicket
     tableId: input.tableId,
     tableLabel: input.tableLabel,
     channel: input.channel,
+    source: input.source ?? (input.channel === 'delivery' ? 'delivery' : 'pos'),
     status: 'queued',
     createdAtMs: input.nowMs,
     startedAtMs: null,

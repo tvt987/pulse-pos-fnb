@@ -92,10 +92,17 @@ export interface Dictionary {
     insufficientCash: string;
     qrTitle: string;
     qrScanHint: string;
+    qrModeOffline: string;
+    qrModeLive: string;
+    qrLiveFallback: string;
+    emvcoVerified: string;
+    copyEmvco: string;
     bankLabel: string;
+    bankBinLabel: string;
     accountNoLabel: string;
     accountNameLabel: string;
     transferNoteLabel: string;
+    autoFillHint: string;
     copied: string;
     copy: string;
     cardTitle: string;
@@ -116,6 +123,7 @@ export interface Dictionary {
     payment: string;
     tendered: string;
     change: string;
+    vietQrLabel: string;
     thankYou: string;
     wifiLine: string;
     printBtn: string;
@@ -146,6 +154,7 @@ export interface Dictionary {
     bumpReady: string;
     markServed: string;
     rushBadge: string;
+    qrSelfOrderBadge: string;
     paidBadge: string;
     unpaidBadge: string;
     emptyCol: string;
@@ -156,6 +165,9 @@ export interface Dictionary {
     subtitle: string;
     exportCsv: string;
     exportJson: string;
+    printZReport: string;
+    ledgerPersistedBadge: string;
+    resetShiftBtn: string;
     kpis: {
       revenue: string;
       orders: string;
@@ -171,6 +183,11 @@ export interface Dictionary {
     paymentMixTitle: string;
     inventoryTitle: string;
     inventorySub: string;
+    poBannerTitle: string;
+    poBannerSub: string;
+    poExportCsv: string;
+    poExportMd: string;
+    poRestockAll: string;
     stockStatus: {
       ok: string;
       low: string;
@@ -186,6 +203,28 @@ export interface Dictionary {
     colMethod: string;
     colTotal: string;
     colSla: string;
+  };
+  tableQr: {
+    triggerBtn: string;
+    title: string;
+    subtitle: string;
+    selectTableLabel: string;
+    standTitle: string;
+    standHint: string;
+    simulateScanBtn: string;
+    scannedStatus: string;
+    phoneHeader: string;
+    phoneSub: string;
+    guestNoteLabel: string;
+    guestNotePlaceholder: string;
+    prepayToggleLabel: string;
+    prepayToggleHint: string;
+    emptyCartHint: string;
+    placeOrderBtn: string;
+    successTitle: string;
+    successSub: string;
+    jumpToKdsBtn: string;
+    orderAgainBtn: string;
   };
   commandPalette: {
     title: string;
@@ -294,12 +333,19 @@ export const I18N: Record<Language, Dictionary> = {
       exactAmount: 'Đủ tiền',
       changeDue: 'Tiền thối lại khách',
       insufficientCash: 'Số tiền khách đưa chưa đủ tổng đơn',
-      qrTitle: 'Quét Mã VietQR Chuyển Khoản Nhanh',
-      qrScanHint: 'Mở app Ngân hàng hoặc MoMo / ZaloPay để quét mã tự điền số tiền và nội dung.',
+      qrTitle: 'VietQR Techcombank Chuẩn EMVCo NAPAS 247',
+      qrScanHint: 'Quét trực tiếp bằng app Ngân hàng để tự động điền số tiền và nội dung đối soát.',
+      qrModeOffline: 'Offline EMVCo',
+      qrModeLive: 'Live VietQR',
+      qrLiveFallback: 'Đang dùng mã EMVCo Offline (quét chuẩn 100% không cần mạng)',
+      emvcoVerified: 'EMVCo CRC-16 Hợp Lệ',
+      copyEmvco: 'Sao chép chuỗi EMVCo',
       bankLabel: 'Ngân hàng',
+      bankBinLabel: 'Mã BIN',
       accountNoLabel: 'Số tài khoản',
       accountNameLabel: 'Chủ tài khoản',
-      transferNoteLabel: 'Nội dung CK',
+      transferNoteLabel: 'Nội dung CK tự điền',
+      autoFillHint: 'Tự động mã hóa vào Tag 62-08 & URL VietQR',
       copied: 'Đã sao chép',
       copy: 'Sao chép',
       cardTitle: 'Thanh Toán Thẻ / Apple Pay / Tap-to-Pay',
@@ -320,6 +366,7 @@ export const I18N: Record<Language, Dictionary> = {
       payment: 'Phương thức',
       tendered: 'Khách đưa',
       change: 'Tiền thối',
+      vietQrLabel: 'EMVCo VietQR · Techcombank 970407',
       thankYou: 'Cảm ơn quý khách · Hẹn gặp lại!',
       wifiLine: 'Wi-Fi: PulseRoasters_5G · Pass: specialtycoffee',
       printBtn: 'In Hóa Đơn (80mm)',
@@ -350,6 +397,7 @@ export const I18N: Record<Language, Dictionary> = {
       bumpReady: 'Hoàn Tất / Bump',
       markServed: 'Đã Ra Món',
       rushBadge: 'ƯU TIÊN',
+      qrSelfOrderBadge: 'QR TẠI BÀN',
       paidBadge: 'Đã TT',
       unpaidBadge: 'Chưa TT',
       emptyCol: 'Không có phiếu ở trạng thái này',
@@ -357,9 +405,12 @@ export const I18N: Record<Language, Dictionary> = {
     },
     analytics: {
       title: 'Phân Tích Doanh Thu Ca & Kiểm Soát Kho',
-      subtitle: 'Số liệu cộng dồn tức thì sau mỗi hóa đơn thanh toán và tự động khấu trừ định lượng BOM',
+      subtitle: 'Số liệu cộng dồn tức thì sau mỗi hóa đơn, tự lưu IndexedDB & đề xuất nhập kho tự động',
       exportCsv: 'Xuất Z-Report (.CSV)',
       exportJson: 'Xuất Dữ Liệu (.JSON)',
+      printZReport: 'In Z-Report (A4)',
+      ledgerPersistedBadge: 'Đã lưu sổ cái (IDB + Local)',
+      resetShiftBtn: 'Đặt lại ca mẫu',
       kpis: {
         revenue: 'Doanh Thu Ca Hiện Tại',
         orders: 'Tổng Số Đơn',
@@ -375,6 +426,11 @@ export const I18N: Record<Language, Dictionary> = {
       paymentMixTitle: 'Tỷ Trọng Phương Thức Thanh Toán',
       inventoryTitle: 'Tồn Kho Nguyên Liệu Thực Tế (BOM Auto-Deduct)',
       inventorySub: 'Tự động khấu trừ hạt cà phê, sữa yến mạch, croissant ngay khi đẩy đơn từ POS',
+      poBannerTitle: 'Đề Xuất Phiếu Nhập Kho Tự Động (Auto-PO)',
+      poBannerSub: 'Phát hiện nguyên liệu dưới ngưỡng an toàn · Xuất đơn đặt hàng 1 chạm',
+      poExportCsv: 'Xuất PO (.CSV)',
+      poExportMd: 'Xuất PO (.MD)',
+      poRestockAll: 'Nhập đủ tất cả',
       stockStatus: {
         ok: 'Ổn Định',
         low: 'Sắp Hết',
@@ -391,6 +447,28 @@ export const I18N: Record<Language, Dictionary> = {
       colTotal: 'Tổng Tiền',
       colSla: 'SLA Bếp',
     },
+    tableQr: {
+      triggerBtn: 'QR Tại Bàn',
+      title: 'Mô Phỏng Gọi Món QR Tại Bàn (Table QR Self-Order)',
+      subtitle: 'Quét mã QR bàn -> Khách tự chọn món trên di động -> Đẩy thẳng tới Màn Hình Bếp KDS',
+      selectTableLabel: 'Chọn bàn mô phỏng',
+      standTitle: 'Standee QR Đặt Tại Bàn',
+      standHint: 'Mã QR chứa đường dẫn bàn & chi nhánh để khách mở thực đơn trực tiếp',
+      simulateScanBtn: 'Mô Phỏng Khách Quét QR',
+      scannedStatus: 'Đã kết nối thực đơn di động',
+      phoneHeader: 'Thực Đơn Tự Phục Vụ',
+      phoneSub: 'Gửi thẳng tới Bar & Bếp · Không cần chờ nhân viên',
+      guestNoteLabel: 'Ghi chú của khách',
+      guestNotePlaceholder: 'VD: Ít đá, phục vụ bánh nóng cùng lúc...',
+      prepayToggleLabel: 'Thanh toán ngay qua VietQR Techcombank',
+      prepayToggleHint: 'Tự ghi nhận hóa đơn đã thanh toán & doanh thu ca',
+      emptyCartHint: 'Chọn ít nhất 1 món để gửi xuống Bếp KDS',
+      placeOrderBtn: 'Đặt Món & Đẩy Thẳng KDS',
+      successTitle: 'Đơn Hàng Đã Chuyển Thẳng Tới Bếp!',
+      successSub: 'Bếp KDS và Tồn kho BOM đã nhận phiếu tức thì.',
+      jumpToKdsBtn: 'Xem Phiếu Ngay Trên Bếp KDS',
+      orderAgainBtn: 'Đặt thêm đơn bàn khác',
+    },
     commandPalette: {
       title: 'Điều Khiển Nhanh PulsePOS',
       empty: 'Không tìm thấy món ăn, bàn hoặc lệnh phù hợp.',
@@ -402,8 +480,8 @@ export const I18N: Record<Language, Dictionary> = {
     },
     footer: {
       attribution: 'Built by TVT Studio · Custom POS & Retail Architecture',
-      stack: 'PulsePOS Engine v2.6 · Optimistic Sync · Offline-Ready BOM',
-      status: 'Đồng bộ Cloud thời gian thực',
+      stack: 'PulsePOS v2.0 VIP PRO · EMVCo VietQR · IndexedDB Ledger · Table QR KDS',
+      status: 'Đồng bộ Cloud & Sổ cái Local hoạt động',
     },
   },
   en: {
@@ -496,12 +574,19 @@ export const I18N: Record<Language, Dictionary> = {
       exactAmount: 'Exact',
       changeDue: 'Change Due',
       insufficientCash: 'Cash tendered is less than total due',
-      qrTitle: 'Scan Dynamic VietQR Code',
-      qrScanHint: 'Scan with any Vietnamese Banking app to auto-fill exact amount & order ref.',
+      qrTitle: 'Techcombank VietQR · EMVCo NAPAS 247',
+      qrScanHint: 'Scan with any Vietnamese Banking app to auto-fill exact VND total & order memo.',
+      qrModeOffline: 'Offline EMVCo',
+      qrModeLive: 'Live VietQR',
+      qrLiveFallback: 'Rendering Offline EMVCo SVG (100% scannable without network)',
+      emvcoVerified: 'EMVCo CRC-16 Verified',
+      copyEmvco: 'Copy EMVCo Payload',
       bankLabel: 'Bank',
+      bankBinLabel: 'Bank BIN',
       accountNoLabel: 'Account No.',
       accountNameLabel: 'Beneficiary',
-      transferNoteLabel: 'Transfer Ref',
+      transferNoteLabel: 'Auto-Fill Order Memo',
+      autoFillHint: 'Encoded live into EMVCo Tag 62-08 & VietQR URL',
       copied: 'Copied',
       copy: 'Copy',
       cardTitle: 'Contactless Card / Apple Pay / EMV',
@@ -522,6 +607,7 @@ export const I18N: Record<Language, Dictionary> = {
       payment: 'Tender',
       tendered: 'Received',
       change: 'Change',
+      vietQrLabel: 'EMVCo VietQR · Techcombank 970407',
       thankYou: 'Thank you for visiting · See you soon!',
       wifiLine: 'Wi-Fi: PulseRoasters_5G · Pass: specialtycoffee',
       printBtn: 'Print Receipt (80mm)',
@@ -552,6 +638,7 @@ export const I18N: Record<Language, Dictionary> = {
       bumpReady: 'Bump Ready',
       markServed: 'Served',
       rushBadge: 'RUSH',
+      qrSelfOrderBadge: 'TABLE QR',
       paidBadge: 'Paid',
       unpaidBadge: 'Open',
       emptyCol: 'No tickets in this stage',
@@ -559,9 +646,12 @@ export const I18N: Record<Language, Dictionary> = {
     },
     analytics: {
       title: 'Live Shift Analytics & Inventory Control',
-      subtitle: 'Real-time shift revenue ledger and automated recipe BOM stock deduction',
+      subtitle: 'Persistent IndexedDB shift revenue ledger, BOM stock deduction & 1-click Auto-PO',
       exportCsv: 'Export Z-Report (.CSV)',
       exportJson: 'Export JSON',
+      printZReport: 'Print Z-Report (A4)',
+      ledgerPersistedBadge: 'Ledger Persisted (IDB + Local)',
+      resetShiftBtn: 'Reset Demo Shift',
       kpis: {
         revenue: 'Live Shift Revenue',
         orders: 'Completed Orders',
@@ -577,6 +667,11 @@ export const I18N: Record<Language, Dictionary> = {
       paymentMixTitle: 'Payment Tender Mix',
       inventoryTitle: 'Live Ingredient Inventory (BOM Auto-Deduct)',
       inventorySub: 'Automatically decrements beans, oat milk & pastries when POS orders fire',
+      poBannerTitle: 'Automated Restock Purchase Order (Auto-PO)',
+      poBannerSub: 'Ingredients below reorder threshold detected · Export supplier PO in 1 click',
+      poExportCsv: 'Export PO (.CSV)',
+      poExportMd: 'Export PO (.MD)',
+      poRestockAll: 'Restock All Low',
       stockStatus: {
         ok: 'Healthy',
         low: 'Low Stock',
@@ -593,6 +688,28 @@ export const I18N: Record<Language, Dictionary> = {
       colTotal: 'Grand Total',
       colSla: 'Kitchen SLA',
     },
+    tableQr: {
+      triggerBtn: 'Table QR',
+      title: 'Interactive Table QR Self-Order Simulator',
+      subtitle: 'Scan Table QR -> Guest Mobile Order -> Pushes Straight To Kitchen Display (KDS)',
+      selectTableLabel: 'Select dine-in table',
+      standTitle: 'Tabletop Acrylic QR Stand',
+      standHint: 'Real scannable QR linking directly to table & branch guest menu',
+      simulateScanBtn: 'Simulate Guest QR Scan',
+      scannedStatus: 'Guest mobile menu connected',
+      phoneHeader: 'Table Self-Order Menu',
+      phoneSub: 'Direct to Barista & Kitchen KDS · Zero counter wait',
+      guestNoteLabel: 'Guest note for kitchen',
+      guestNotePlaceholder: 'e.g., Less ice, serve pastry warm...',
+      prepayToggleLabel: 'Instant Techcombank VietQR Pre-Pay',
+      prepayToggleHint: 'Auto-settles shift revenue & marks KDS ticket Paid',
+      emptyCartHint: 'Add at least 1 item to push straight to Kitchen KDS',
+      placeOrderBtn: 'Place Guest Order -> Push KDS',
+      successTitle: 'Order Pushed Straight to Kitchen KDS!',
+      successSub: 'Live KDS queue & BOM inventory updated instantaneously.',
+      jumpToKdsBtn: 'Inspect Ticket in Live KDS',
+      orderAgainBtn: 'Simulate Another Table Order',
+    },
     commandPalette: {
       title: 'PulsePOS Quick Command',
       empty: 'No matching menu item, table, or action.',
@@ -604,8 +721,8 @@ export const I18N: Record<Language, Dictionary> = {
     },
     footer: {
       attribution: 'Built by TVT Studio · Custom POS & Retail Architecture',
-      stack: 'PulsePOS Engine v2.6 · Optimistic Sync · Offline-Ready BOM',
-      status: 'Real-time Cloud Sync Active',
+      stack: 'PulsePOS v2.0 VIP PRO · EMVCo VietQR · IndexedDB Ledger · Table QR KDS',
+      status: 'Cloud Sync & Local Ledger Active',
     },
   },
 };

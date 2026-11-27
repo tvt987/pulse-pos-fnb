@@ -116,6 +116,8 @@ export interface KdsTicketItem {
   completed: boolean;
 }
 
+export type KdsSource = 'pos' | 'delivery' | 'table-qr';
+
 export interface KdsTicket {
   id: string;
   orderCode: string;
@@ -123,6 +125,7 @@ export interface KdsTicket {
   tableId: string;
   tableLabel: BilingualText;
   channel: TableKind;
+  source?: KdsSource;
   status: KdsStatus;
   createdAtMs: number;
   startedAtMs: number | null;
@@ -149,6 +152,7 @@ export interface PaidOrderRecord {
   changeDueVnd: number;
   prepDurationSeconds: number | null;
   slaMet: boolean;
+  orderMemo?: string;
 }
 
 export interface InventoryItem {
@@ -179,6 +183,8 @@ export interface BranchProfile {
   phone: string;
   cashierName: string;
   bankCode: string;
+  bankBin: string;
+  bankName: string;
   bankAccountNo: string;
   bankAccountName: string;
   taxId: string;

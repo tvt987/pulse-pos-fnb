@@ -145,23 +145,60 @@ body {
   animation: pulseRing 1.8s infinite;
 }
 
+.print-only-sheet {
+  display: none;
+}
+
 @media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #11151b !important;
+  }
+
   body * {
     visibility: hidden !important;
   }
 
-  #thermal-receipt-print-root,
-  #thermal-receipt-print-root * {
+  /* 80mm Thermal Receipt Print Mode (default) */
+  html:not([data-print-mode='z-report']) #thermal-receipt-print-root,
+  html:not([data-print-mode='z-report']) #thermal-receipt-print-root * {
     visibility: visible !important;
   }
 
-  #thermal-receipt-print-root {
+  html:not([data-print-mode='z-report']) #thermal-receipt-print-root {
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
     width: 80mm !important;
+    max-width: 80mm !important;
     margin: 0 !important;
     padding: 4mm !important;
+    background: #ffffff !important;
+    color: #11151b !important;
     box-shadow: none !important;
+  }
+
+  html:not([data-print-mode='z-report']) #thermal-receipt-print-root::before,
+  html:not([data-print-mode='z-report']) #thermal-receipt-print-root::after {
+    display: none !important;
+  }
+
+  /* A4 Shift Z-Report Print Mode */
+  html[data-print-mode='z-report'] #z-report-print-root,
+  html[data-print-mode='z-report'] #z-report-print-root * {
+    visibility: visible !important;
+  }
+
+  html[data-print-mode='z-report'] #z-report-print-root {
+    display: block !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    max-width: 210mm !important;
+    padding: 12mm !important;
+    background: #ffffff !important;
+    color: #11151b !important;
   }
 }

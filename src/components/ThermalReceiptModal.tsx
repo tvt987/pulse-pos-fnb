@@ -7,11 +7,13 @@ import type {
   PaidOrderRecord,
 } from '../types/pos';
 import type { Dictionary } from '../data/i18n';
+import { generateThermalReceiptText } from '../engines/paymentEngine';
 import {
-  buildVietQrMatrix,
-  generateThermalReceiptText,
-} from '../engines/paymentEngine';
+  buildAutoFillOrderMemo,
+  buildEmvcoVietQrString,
+} from '../engines/vietQrEngine';
 import { formatMoney } from '../engines/pricingEngine';
+import { QrCodeSvg } from './QrCodeSvg';
 
 interface ThermalReceiptModalProps {
   order: PaidOrderRecord | null;
@@ -30,10 +32,23 @@ export function ThermalReceiptModal({
   currency,
   onClose,
 }: ThermalReceiptModalProps) {
-  const miniQr = useMemo(
-    () => (order ? buildVietQrMatrix(`RECEIPT|${order.orderCode}|${order.pricing.grandTotalVnd}`, 21) : []),
-    [order]
-  );
+  const receiptMemo = useMemo(() => {
+    if (!order) return '';
+    return (
+      order.orderMemo ||
+      buildAutoFillOrderMemo(branch.shortCode, order.orderCode, order.tableId)
+    );
+  }, [order, branch.shortCode]);
+
+  const emvcoQrPayload = useMemo(() => {
+    if (!order) return '';
+    return buildEmvcoVietQrString({
+      bankBin: branch.bankBin,
+      accountNo: branch.bankAccountNo,
+      amountVnd: order.pricing.grandTotalVnd,
+      memo: receiptMemo,
+    });
+  }, [order, branch.bankBin, branch.bankAccountNo, receiptMemo]);
 
   if (!order) return null;
 
@@ -47,6 +62,11 @@ export function ThermalReceiptModal({
       minute: '2-digit',
     }
   );
+
+  const handlePrintThermal = () => {
+    document.documentElement.setAttribute('data-print-mode', 'thermal');
+    window.print();
+  };
 
   const handleDownloadTxt = () => {
     const content = generateThermalReceiptText(order, branch, currency, language);
@@ -102,7 +122,10 @@ export function ThermalReceiptModal({
         </div>
 
         {/* Thermal 80mm Paper Preview */}
-        <div className="flex-1 overflow-y-auto px-5 py-6" style={{ backgroundColor: 'var(--bg-inset)' }}>
+        <div
+          className="flex-1 overflow-y-auto px-5 py-6"
+          style={{ backgroundColor: 'var(--bg-inset)' }}
+        >
           <div
             id="thermal-receipt-print-root"
             className="thermal-paper mx-auto max-w-[320px] px-5 py-5 font-mono-num text-[11px] leading-relaxed"
@@ -210,22 +233,25 @@ export function ThermalReceiptModal({
               )}
             </div>
 
-            {/* Footer Mini QR + Wi-Fi */}
+            {/* Footer Real EMVCo Techcombank VietQR + Auto-Fill Memo + Wi-Fi */}
             <div className="mt-4 flex flex-col items-center border-t border-dashed border-neutral-400 pt-3 text-center">
-              <svg
-                viewBox={`0 0 ${miniQr.length + 2} ${miniQr.length + 2}`}
-                className="h-16 w-16"
-                aria-hidden="true"
-              >
-                <rect width={miniQr.length + 2} height={miniQr.length + 2} fill="#faf9f5" />
-                {miniQr.map((row, r) =>
-                  row.map((on, c) =>
-                    on ? (
-                      <rect key={`${r}-${c}`} x={c + 1} y={r + 1} width={0.95} height={0.95} fill="#14161a" />
-                    ) : null
-                  )
-                )}
-              </svg>
+              <div className="text-[9.5px] font-bold tracking-wider uppercase text-neutral-700">
+                {dict.receiptModal.vietQrLabel}
+              </div>
+              <div className="mt-1.5 rounded-md border border-neutral-300 bg-white p-1">
+                <QrCodeSvg
+                  value={emvcoQrPayload}
+                  className="h-24 w-24"
+                  bgColor="#ffffff"
+                  fgColor="#14161a"
+                  quietZone={1}
+                  ariaLabel={`Receipt VietQR ${order.orderCode}`}
+                />
+              </div>
+              <div className="mt-1.5 text-[9.5px] font-bold text-neutral-800">
+                {branch.bankAccountNo} · {branch.bankAccountName}
+              </div>
+              <div className="text-[9px] text-neutral-600">Memo: {receiptMemo}</div>
               <div className="mt-2 text-[10.5px] font-bold">{dict.receiptModal.thankYou}</div>
               <div className="text-[9.5px] text-neutral-600">{dict.receiptModal.wifiLine}</div>
             </div>
@@ -240,7 +266,8 @@ export function ThermalReceiptModal({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => window.print()}
+              data-testid="print-thermal-btn"
+              onClick={handlePrintThermal}
               className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold"
               style={{
                 backgroundColor: 'var(--bg-elevated)',

@@ -12,12 +12,14 @@ import { ModifierModal } from './components/ModifierModal';
 import { SplitBillModal } from './components/SplitBillModal';
 import { PaymentModal } from './components/PaymentModal';
 import { ThermalReceiptModal } from './components/ThermalReceiptModal';
+import { TableQrSimulatorModal } from './components/TableQrSimulatorModal';
 
 export default function App() {
   const store = usePulseStore();
   const dict = I18N[store.language];
 
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [tableQrOpen, setTableQrOpen] = useState(false);
   const [modifierItem, setModifierItem] = useState<MenuItem | null>(null);
   const [splitOpen, setSplitOpen] = useState(false);
   const [paymentState, setPaymentState] = useState<{
@@ -44,8 +46,12 @@ export default function App() {
     setPaymentState({ open: true, orderCode });
   };
 
-  const handleConfirmPayment = (method: PaymentMethod, amountTenderedVnd: number) => {
-    const settled = store.settleActiveOrder(method, amountTenderedVnd);
+  const handleConfirmPayment = (
+    method: PaymentMethod,
+    amountTenderedVnd: number,
+    orderMemo: string
+  ) => {
+    const settled = store.settleActiveOrder(method, amountTenderedVnd, orderMemo);
     setPaymentState({ open: false, orderCode: '' });
     if (settled) {
       setReceiptOrder(settled);
@@ -71,6 +77,7 @@ export default function App() {
         lowStockCount={store.lowStockAlerts.length}
         nowMs={store.nowMs}
         onOpenCommandPalette={() => setCmdOpen(true)}
+        onOpenTableQr={() => setTableQrOpen(true)}
       />
 
       {/* Main Workspace Container */}
@@ -91,6 +98,7 @@ export default function App() {
             onApplyPromo={store.setActivePromoCode}
             onToggleVat={store.toggleActiveVat}
             onOpenSplitBill={() => setSplitOpen(true)}
+            onOpenTableQr={() => setTableQrOpen(true)}
             onFireKdsOnly={() => {
               store.fireActiveTableToKds();
             }}
@@ -108,6 +116,7 @@ export default function App() {
             onAdvanceTicket={store.advanceKdsStatus}
             onToggleItem={store.toggleKdsTicketItem}
             onSimulateDelivery={store.simulateIncomingDelivery}
+            onOpenTableQr={() => setTableQrOpen(true)}
           />
         )}
 
@@ -119,8 +128,12 @@ export default function App() {
             branch={store.currentBranch}
             analytics={store.analytics}
             inventory={store.currentState.inventory}
+            purchaseOrder={store.purchaseOrder}
             paidOrders={store.currentState.paidOrders}
+            lastSavedAtMs={store.lastSavedAtMs}
             onRestock={store.restockIngredient}
+            onRestockAllLow={store.restockAllLowStock}
+            onResetShift={store.resetShiftDemo}
             onInspectReceipt={(order) => setReceiptOrder(order)}
           />
         )}
@@ -172,6 +185,19 @@ export default function App() {
         onSelectWorkspace={store.setActiveWorkspace}
       />
 
+      <TableQrSimulatorModal
+        open={tableQrOpen}
+        onClose={() => setTableQrOpen(false)}
+        branch={store.currentBranch}
+        tables={store.currentState.tables}
+        initialTableId={store.selectedTable.id}
+        dict={dict}
+        language={store.language}
+        currency={store.currency}
+        onSubmitOrder={store.submitTableQrOrder}
+        onJumpToKds={() => store.setActiveWorkspace('kds')}
+      />
+
       <ModifierModal
         item={modifierItem}
         onClose={() => setModifierItem(null)}
@@ -199,6 +225,7 @@ export default function App() {
         open={paymentState.open}
         onClose={() => setPaymentState({ open: false, orderCode: '' })}
         orderCode={paymentState.orderCode}
+        tableCode={store.selectedTable.code}
         tableLabel={store.selectedTable.label[store.language]}
         grandTotalVnd={store.selectedTablePricing.grandTotalVnd}
         branch={store.currentBranch}
