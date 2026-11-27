@@ -39,7 +39,7 @@ app.MapGet("/health", (PosBranchStore store, TimeProvider clock) =>
     {
         status = "healthy",
         service = "PulsePos.Api",
-        version = "3.0.0",
+        version = "4.0.0",
         runtime = ".NET 10",
         branches = store.GetBranchIds(),
         timestampUtc = clock.GetUtcNow()
@@ -140,6 +140,38 @@ app.MapPost("/api/v1/payments/vietqr", (VietQrRequest request) =>
     catch (ArgumentException ex)
     {
         return Results.BadRequest(new ApiErrorDto("INVALID_VIETQR_PARAMS", ex.Message));
+    }
+});
+
+// 6. Kasavana-Smith Menu Engineering BCG Matrix & Supplier Inflation Repricing Optimizer (v4.0)
+app.MapPost("/api/v1/analytics/menu-engineering", (MenuEngineeringRequest request) =>
+{
+    try
+    {
+        var report = MenuEngineeringEngine.Analyze(request);
+        return Results.Ok(report);
+    }
+    catch (MenuEngineeringValidationException ex) when (ex.ErrorCode == "BRANCH_NOT_FOUND")
+    {
+        return Results.NotFound(new ApiErrorDto(ex.ErrorCode, ex.Message));
+    }
+    catch (MenuEngineeringValidationException ex)
+    {
+        return Results.BadRequest(new ApiErrorDto(ex.ErrorCode, ex.Message));
+    }
+});
+
+// 7. Erlang-C M/M/c Peak-Hour Espresso Bar & Kitchen Queueing Simulator (v4.0)
+app.MapPost("/api/v1/operations/queue-simulate", (QueueSimulationRequest request) =>
+{
+    try
+    {
+        var simulation = KitchenQueueSimulator.Simulate(request);
+        return Results.Ok(simulation);
+    }
+    catch (QueueSimulationValidationException ex)
+    {
+        return Results.BadRequest(new ApiErrorDto(ex.ErrorCode, ex.Message));
     }
 });
 

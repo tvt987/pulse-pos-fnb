@@ -76,6 +76,8 @@ export function CommandPalette({
     { id: 'pos', label: dict.workspaces.pos },
     { id: 'kds', label: dict.workspaces.kds },
     { id: 'analytics', label: dict.workspaces.analytics },
+    { id: 'menu-lab', label: dict.workspaces.menuLab },
+    { id: 'queue-lab', label: dict.workspaces.queueLab },
   ];
 
   const matchedWorkspaces = useMemo(() => {

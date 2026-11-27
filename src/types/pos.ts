@@ -1,7 +1,7 @@
 export type Language = 'vi' | 'en';
 export type Currency = 'VND' | 'USD';
 export type ThemeMode = 'dark' | 'light';
-export type WorkspaceId = 'pos' | 'kds' | 'analytics';
+export type WorkspaceId = 'pos' | 'kds' | 'analytics' | 'menu-lab' | 'queue-lab';
 export type BranchId = 'q1-nguyenhue' | 'q2-thaodien' | 'q7-phumyhung';
 
 export type MenuCategory = 'all' | 'coffee' | 'matcha-coldbrew' | 'bakery' | 'brunch';

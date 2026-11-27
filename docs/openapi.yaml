@@ -1,16 +1,18 @@
 openapi: 3.1.0
 info:
   title: PulsePOS F&B Multi-Branch Hospitality API
-  version: 3.0.0
-  summary: Multi-branch POS pricing, atomic BOM recipe inventory deduction, KDS SLA state machine, Auto-PO restock engine, and NAPAS EMVCo VietQR payload API.
+  version: 4.0.0
+  summary: Multi-branch POS pricing, atomic BOM recipe inventory deduction, KDS SLA state machine, Auto-PO restock engine, NAPAS EMVCo VietQR, Kasavana-Smith Menu Engineering BCG Matrix, and Erlang-C Peak-Hour Queue Simulator API.
   description: |
-    Clean Architecture `.NET 10` backend powering **PulsePOS & Cloud F&B v3.0**.
+    Clean Architecture `.NET 10` backend powering **PulsePOS & Cloud F&B v4.0**.
     Designed for zero-downtime specialty coffee roasteries and multi-branch bistros with:
     - Strictly idempotent order submission (`Idempotency-Key`)
     - Atomic recipe + modifier BOM inventory deduction (`409 Conflict` with zero partial stock mutation)
     - Strict forward Kitchen Display System (KDS) SLA state machine (`QUEUED -> PREPARING -> READY -> SERVED`)
     - Automated Purchase Order (Auto-PO) restock recommendations
-    - NAPAS 247 EMVCo Merchant-Presented VietQR payload builder with verified CRC-16/CCITT-FALSE checksums.
+    - NAPAS 247 EMVCo Merchant-Presented VietQR payload builder with verified CRC-16/CCITT-FALSE checksums
+    - Kasavana-Smith Menu Engineering BCG Profitability Matrix with supplier cost inflation & 1-click dynamic repricing (`POST /api/v1/analytics/menu-engineering`)
+    - Erlang-C M/M/c Peak-Hour Espresso Bar & Kitchen Queueing Bottleneck Simulator (`POST /api/v1/operations/queue-simulate`).
   contact:
     name: TVT Studio · Custom POS & Retail Architecture
     url: https://github.com/tvt987/pulse-pos-fnb
@@ -30,6 +32,10 @@ tags:
     description: Branch ingredient balances and automated purchase order (Auto-PO) generation
   - name: Payments
     description: NAPAS 247 EMVCo VietQR payload generation and CRC-16 verification
+  - name: Analytics
+    description: Kasavana-Smith Menu Engineering BCG matrix, recipe food-cost & dynamic repricing optimizer
+  - name: Operations
+    description: Erlang-C M/M/c Morning Rush queueing bottleneck & barista shift ROI simulator
 
 paths:
   /health:
@@ -54,7 +60,7 @@ paths:
                     example: PulsePos.Api
                   version:
                     type: string
-                    example: 3.0.0
+                    example: 4.0.0
                   runtime:
                     type: string
                     example: .NET 10
@@ -220,6 +226,62 @@ paths:
                 $ref: '#/components/schemas/VietQrPayloadResult'
         '400':
           description: Invalid 6-digit NAPAS bank BIN, account number, or negative VND amount
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/v1/analytics/menu-engineering:
+    post:
+      tags: [Analytics]
+      summary: Compute Kasavana-Smith BCG Menu Engineering matrix, recipe food-cost %, supplier inflation impact & 1-click repricing plan
+      operationId: analyzeMenuEngineering
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuEngineeringRequest'
+      responses:
+        '200':
+          description: Full Kasavana-Smith BCG classification report with per-SKU recipe BOM cost breakdown and 1,000-5,000 VND repricing suggestions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuEngineeringReport'
+        '400':
+          description: Out-of-range supplier inflation (-10%..+35%), target margin, or invalid category filter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Unknown branch identifier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/v1/operations/queue-simulate:
+    post:
+      tags: [Operations]
+      summary: Simulate Morning Rush (08:00-10:00) Espresso Bar & Kitchen M/M/c Erlang-C queueing bottlenecks and +1 Barista ROI
+      operationId: simulateKitchenQueue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueueSimulationRequest'
+      responses:
+        '200':
+          description: Erlang-C station utilization, wait time, >7 min SLA breach %, walk-away revenue loss, optimal staffing headcount, and 15-min rush timeline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueSimulationReport'
+        '400':
+          description: Out-of-bounds ordersPerHour (20..140), baristaCount (1..4), kitchenCookCount (1..3), or SLA threshold
           content:
             application/json:
               schema:
@@ -536,3 +598,252 @@ components:
       properties:
         errorCode: { type: string }
         message: { type: string }
+
+    BcgQuadrant:
+      type: string
+      enum: [Star, Plowhorse, Puzzle, Dog]
+
+    MenuEngineeringRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          enum: [q1-nguyenhue, q2-thaodien, q7-phumyhung]
+          default: q1-nguyenhue
+        supplierInflationPercent:
+          type: number
+          minimum: -10
+          maximum: 35
+          default: 0
+          description: Arabica bean and barista oat milk supplier cost inflation percentage.
+        targetGrossMarginPercent:
+          type: number
+          minimum: 40
+          maximum: 85
+          default: 68
+        applyDynamicRepricing:
+          type: boolean
+          default: false
+          description: Apply 1,000-5,000 VND step adjustments to restore and protect >= targetGrossMarginPercent.
+        categoryFilter:
+          type: ['string', 'null']
+          enum: [all, bar, food, coffee, matcha-coldbrew, bakery, brunch, null]
+        additionalShiftUnits:
+          type: ['object', 'null']
+          additionalProperties: { type: integer, minimum: 0 }
+
+    MenuItemBcgAnalysis:
+      type: object
+      required:
+        - menuItemId
+        - sku
+        - nameEn
+        - category
+        - station
+        - basePriceVnd
+        - effectivePriceVnd
+        - suggestedPriceDeltaVnd
+        - repricingApplied
+        - baseRecipeCogsVnd
+        - inflatedRecipeCogsVnd
+        - contributionMarginVnd
+        - foodCostPercent
+        - grossMarginPercent
+        - unitsSold
+        - menuMixPercent
+        - quadrant
+      properties:
+        menuItemId: { type: string }
+        sku: { type: string }
+        nameEn: { type: string }
+        category: { type: string }
+        station: { type: string }
+        basePriceVnd: { type: integer, format: int64 }
+        effectivePriceVnd: { type: integer, format: int64 }
+        suggestedPriceDeltaVnd: { type: integer, format: int64 }
+        repricingApplied: { type: boolean }
+        baseRecipeCogsVnd: { type: integer, format: int64 }
+        inflatedRecipeCogsVnd: { type: integer, format: int64 }
+        contributionMarginVnd: { type: integer, format: int64 }
+        foodCostPercent: { type: number }
+        grossMarginPercent: { type: number }
+        unitsSold: { type: integer }
+        menuMixPercent: { type: number }
+        totalRevenueVnd: { type: integer, format: int64 }
+        totalCogsVnd: { type: integer, format: int64 }
+        totalProfitVnd: { type: integer, format: int64 }
+        baseQuadrant: { $ref: '#/components/schemas/BcgQuadrant' }
+        quadrant: { $ref: '#/components/schemas/BcgQuadrant' }
+        recommendedAction: { type: string }
+
+    MenuEngineeringReport:
+      type: object
+      required:
+        - branchId
+        - supplierInflationPercent
+        - targetGrossMarginPercent
+        - dynamicRepricingApplied
+        - totalUnitsSold
+        - totalRevenueVnd
+        - totalCogsVnd
+        - portfolioFoodCostPercent
+        - portfolioGrossMarginPercent
+        - weightedAvgContributionMarginVnd
+        - popularityThresholdPercent
+        - targetMarginMet
+        - quadrantCounts
+        - items
+      properties:
+        branchId: { type: string }
+        supplierInflationPercent: { type: number }
+        targetGrossMarginPercent: { type: number }
+        dynamicRepricingApplied: { type: boolean }
+        totalUnitsSold: { type: integer }
+        totalRevenueVnd: { type: integer, format: int64 }
+        totalCogsVnd: { type: integer, format: int64 }
+        totalContributionMarginVnd: { type: integer, format: int64 }
+        portfolioFoodCostPercent: { type: number }
+        portfolioGrossMarginPercent: { type: number }
+        weightedAvgContributionMarginVnd: { type: integer, format: int64 }
+        popularityThresholdPercent: { type: number }
+        targetMarginMet: { type: boolean }
+        repricedItemCount: { type: integer }
+        estimatedShiftProfitLiftVnd: { type: integer, format: int64 }
+        quadrantCounts:
+          type: object
+          required: [stars, plowhorses, puzzles, dogs]
+          properties:
+            stars: { type: integer }
+            plowhorses: { type: integer }
+            puzzles: { type: integer }
+            dogs: { type: integer }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MenuItemBcgAnalysis' }
+
+    QueueSimulationRequest:
+      type: object
+      properties:
+        ordersPerHour:
+          type: integer
+          minimum: 20
+          maximum: 140
+          default: 85
+        baristaCount:
+          type: integer
+          minimum: 1
+          maximum: 4
+          default: 2
+        kitchenCookCount:
+          type: integer
+          minimum: 1
+          maximum: 3
+          default: 2
+        avgTicketVnd:
+          type: integer
+          format: int64
+          default: 118000
+        slaThresholdMinutes:
+          type: number
+          default: 7.0
+        baristaShiftCostVnd:
+          type: integer
+          format: int64
+          default: 300000
+
+    StationQueueMetrics:
+      type: object
+      required:
+        - station
+        - serverCount
+        - arrivalRatePerHour
+        - serviceRatePerServerPerHour
+        - utilizationPercent
+        - delayProbabilityPercent
+        - avgQueueWaitMinutes
+        - avgTotalTicketMinutes
+        - slaBreachRatePercent
+        - avgQueueLength
+      properties:
+        station: { type: string, enum: [barista, kitchen] }
+        serverCount: { type: integer }
+        arrivalRatePerHour: { type: number }
+        serviceRatePerServerPerHour: { type: number }
+        utilizationPercent: { type: number }
+        delayProbabilityPercent: { type: number }
+        avgQueueWaitMinutes: { type: number }
+        avgTotalTicketMinutes: { type: number }
+        slaBreachRatePercent: { type: number }
+        avgQueueLength: { type: number }
+
+    QueueSimulationReport:
+      type: object
+      required:
+        - ordersPerHour
+        - baristaCount
+        - kitchenCookCount
+        - slaThresholdMinutes
+        - baristaStation
+        - kitchenStation
+        - peakUtilizationPercent
+        - bottleneckStation
+        - avgTicketWaitMinutes
+        - slaBreachRatePercent
+        - estimatedWalkAwayRatePercent
+        - estimatedWalkAwayLostRevenueVndPerDay
+        - optimalBaristaCount
+        - optimalKitchenCookCount
+        - staffingCurve
+        - rushHourTimeline
+      properties:
+        ordersPerHour: { type: integer }
+        baristaCount: { type: integer }
+        kitchenCookCount: { type: integer }
+        slaThresholdMinutes: { type: number }
+        baristaStation: { $ref: '#/components/schemas/StationQueueMetrics' }
+        kitchenStation: { $ref: '#/components/schemas/StationQueueMetrics' }
+        peakUtilizationPercent: { type: number }
+        bottleneckStation: { type: string, enum: [barista, kitchen] }
+        avgTicketWaitMinutes: { type: number }
+        slaBreachRatePercent: { type: number }
+        estimatedWalkAwayRatePercent: { type: number }
+        estimatedWalkAwayLostRevenueVndPerDay: { type: integer, format: int64 }
+        optimalBaristaCount: { type: integer }
+        optimalKitchenCookCount: { type: integer }
+        nextBaristaUpgrade:
+          type: ['object', 'null']
+          properties:
+            fromBaristas: { type: integer }
+            toBaristas: { type: integer }
+            waitTimeReductionMinutes: { type: number }
+            slaBreachReductionPoints: { type: number }
+            recoveredRevenueVndPerDay: { type: integer, format: int64 }
+            incrementalShiftCostVnd: { type: integer, format: int64 }
+            netDailyProfitGainVnd: { type: integer, format: int64 }
+            dailyRoiPercent: { type: number }
+            paybackRushMinutes: { type: number }
+            isRecommended: { type: boolean }
+        staffingCurve:
+          type: array
+          items:
+            type: object
+            properties:
+              baristaCount: { type: integer }
+              baristaUtilizationPercent: { type: number }
+              avgTicketWaitMinutes: { type: number }
+              slaBreachRatePercent: { type: number }
+              walkAwayLostRevenueVndPerDay: { type: integer, format: int64 }
+              dailyBaristaLaborCostVnd: { type: integer, format: int64 }
+              netDailyEconomicCostVnd: { type: integer, format: int64 }
+        rushHourTimeline:
+          type: array
+          items:
+            type: object
+            properties:
+              slotLabel: { type: string }
+              demandMultiplier: { type: number }
+              ordersPerHour: { type: number }
+              currentBacklogTickets: { type: number }
+              currentWaitMinutes: { type: number }
+              plusOneBaristaBacklogTickets: { type: number }
+              plusOneBaristaWaitMinutes: { type: number }

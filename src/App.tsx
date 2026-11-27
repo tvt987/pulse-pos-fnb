@@ -5,11 +5,8 @@ import { I18N } from './data/i18n';
 import { usePulseStore } from './state/usePulseStore';
 import { TopBar } from './components/TopBar';
 import { PosWorkspace } from './components/PosWorkspace';
-import { CommandPalette } from './components/CommandPalette';
-import { ModifierModal } from './components/ModifierModal';
-import { SplitBillModal } from './components/SplitBillModal';
 
-// Code-split heavy workspaces and modals into dedicated async chunks
+// Code-split heavy workspaces, v4.0 executive labs, and modals into dedicated async chunks
 const KdsWorkspace = lazy(() =>
   import('./components/KdsWorkspace').then((m) => ({ default: m.KdsWorkspace }))
 );
@@ -17,6 +14,25 @@ const AnalyticsWorkspace = lazy(() =>
   import('./components/AnalyticsWorkspace').then((m) => ({
     default: m.AnalyticsWorkspace,
   }))
+);
+const MenuEngineeringLab = lazy(() =>
+  import('./components/MenuEngineeringLab').then((m) => ({
+    default: m.MenuEngineeringLab,
+  }))
+);
+const KitchenQueueLab = lazy(() =>
+  import('./components/KitchenQueueLab').then((m) => ({
+    default: m.KitchenQueueLab,
+  }))
+);
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+);
+const ModifierModal = lazy(() =>
+  import('./components/ModifierModal').then((m) => ({ default: m.ModifierModal }))
+);
+const SplitBillModal = lazy(() =>
+  import('./components/SplitBillModal').then((m) => ({ default: m.SplitBillModal }))
 );
 const PaymentModal = lazy(() =>
   import('./components/PaymentModal').then((m) => ({ default: m.PaymentModal }))
@@ -187,6 +203,28 @@ export default function App() {
             />
           </Suspense>
         )}
+
+        {store.activeWorkspace === 'menu-lab' && (
+          <Suspense fallback={<WorkspaceSkeleton />}>
+            <MenuEngineeringLab
+              language={store.language}
+              currency={store.currency}
+              branch={store.currentBranch}
+              paidOrders={store.currentState.paidOrders}
+            />
+          </Suspense>
+        )}
+
+        {store.activeWorkspace === 'queue-lab' && (
+          <Suspense fallback={<WorkspaceSkeleton />}>
+            <KitchenQueueLab
+              language={store.language}
+              currency={store.currency}
+              branch={store.currentBranch}
+              avgTicketVnd={store.analytics.avgTicketVnd}
+            />
+          </Suspense>
+        )}
       </main>
 
       {/* Industrial Attribution Footer */}
@@ -222,43 +260,54 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Lightweight Always-Ready Modals */}
-      <CommandPalette
-        open={cmdOpen}
-        onClose={() => setCmdOpen(false)}
-        dict={dict}
-        language={store.language}
-        currency={store.currency}
-        tables={store.currentState.tables}
-        onQuickAddItem={(item) => store.addItemToTable(item, 1)}
-        onSelectTable={store.setSelectedTableId}
-        onSelectWorkspace={store.setActiveWorkspace}
-      />
+      {/* Code-Split Lazy Modals (loaded strictly on demand to keep initial entry JS < 130 kB) */}
+      {cmdOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            open={cmdOpen}
+            onClose={() => setCmdOpen(false)}
+            dict={dict}
+            language={store.language}
+            currency={store.currency}
+            tables={store.currentState.tables}
+            onQuickAddItem={(item) => store.addItemToTable(item, 1)}
+            onSelectTable={store.setSelectedTableId}
+            onSelectWorkspace={store.setActiveWorkspace}
+          />
+        </Suspense>
+      )}
 
-      <ModifierModal
-        item={modifierItem}
-        onClose={() => setModifierItem(null)}
-        onConfirm={(item, qty, mods, note) =>
-          store.addItemToTable(item, qty, mods, note)
-        }
-        dict={dict}
-        language={store.language}
-        currency={store.currency}
-      />
+      {modifierItem && (
+        <Suspense fallback={null}>
+          <ModifierModal
+            item={modifierItem}
+            onClose={() => setModifierItem(null)}
+            onConfirm={(item, qty, mods, note) =>
+              store.addItemToTable(item, qty, mods, note)
+            }
+            dict={dict}
+            language={store.language}
+            currency={store.currency}
+          />
+        </Suspense>
+      )}
 
-      <SplitBillModal
-        open={splitOpen}
-        onClose={() => setSplitOpen(false)}
-        lines={store.selectedTable.lines}
-        grandTotalVnd={store.selectedTablePricing.grandTotalVnd}
-        promoCode={store.selectedTable.promoCode}
-        vatEnabled={store.selectedTable.vatEnabled}
-        dict={dict}
-        language={store.language}
-        currency={store.currency}
-      />
+      {splitOpen && (
+        <Suspense fallback={null}>
+          <SplitBillModal
+            open={splitOpen}
+            onClose={() => setSplitOpen(false)}
+            lines={store.selectedTable.lines}
+            grandTotalVnd={store.selectedTablePricing.grandTotalVnd}
+            promoCode={store.selectedTable.promoCode}
+            vatEnabled={store.selectedTable.vatEnabled}
+            dict={dict}
+            language={store.language}
+            currency={store.currency}
+          />
+        </Suspense>
+      )}
 
-      {/* Code-Split Lazy Modals (loaded strictly on demand) */}
       {floorplanOpen && (
         <Suspense fallback={null}>
           <FloorplanDesignerModal

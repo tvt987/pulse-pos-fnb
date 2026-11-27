@@ -1,8 +1,10 @@
 import {
+  Activity,
   BarChart3,
   Building2,
   ChefHat,
   Command,
+  Compass,
   LayoutGrid,
   Moon,
   QrCode,
@@ -101,6 +103,22 @@ export function TopBar({
       badge: lowStockCount,
       badgeTone: lowStockCount > 0 ? 'rose' : 'emerald',
       icon: BarChart3,
+    },
+    {
+      id: 'menu-lab',
+      label: dict.workspaces.menuLab,
+      shortLabel: dict.workspaces.menuLabShort,
+      badge: 0,
+      badgeTone: 'amber',
+      icon: Compass,
+    },
+    {
+      id: 'queue-lab',
+      label: dict.workspaces.queueLab,
+      shortLabel: dict.workspaces.queueLabShort,
+      badge: 0,
+      badgeTone: 'emerald',
+      icon: Activity,
     },
   ];
 
@@ -210,10 +228,10 @@ export function TopBar({
             </div>
           </div>
 
-          {/* Center Workspace Switcher (Desktop) */}
+          {/* Center Workspace Switcher (Desktop >= 1280px) */}
           <nav
             aria-label="Workspaces"
-            className="hidden items-center gap-1 rounded-2xl border p-1 lg:flex"
+            className="hidden items-center gap-1 rounded-2xl border p-1 xl:flex"
             style={{
               backgroundColor: 'rgba(255, 255, 255, 0.06)',
               borderColor: 'var(--bg-header-border)',
@@ -228,7 +246,7 @@ export function TopBar({
                   type="button"
                   data-testid={`tab-${tab.id}`}
                   onClick={() => onWorkspaceChange(tab.id)}
-                  className="flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all xl:px-4 xl:text-[13px]"
+                  className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all 2xl:px-3.5 2xl:text-[13px]"
                   style={{
                     backgroundColor: isActive ? '#FAF6F0' : 'transparent',
                     color: isActive ? '#231915' : '#D4C7BC',
@@ -415,38 +433,65 @@ export function TopBar({
           </div>
         </div>
 
-        {/* Mobile / Tablet Workspace Switcher Row */}
-        <nav
-          aria-label="Mobile Workspaces"
-          className="grid grid-cols-3 gap-1.5 pb-2.5 lg:hidden"
-        >
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeWorkspace === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                data-testid={`mobile-tab-${tab.id}`}
-                onClick={() => onWorkspaceChange(tab.id)}
-                className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-[10.5px] font-bold transition-all"
-                style={{
-                  backgroundColor: isActive ? '#FAF6F0' : 'var(--bg-header-elevated)',
-                  borderColor: isActive ? '#FAF6F0' : 'var(--bg-header-border)',
-                  color: isActive ? '#231915' : '#D4C7BC',
-                }}
-              >
-                <Icon
-                  className="h-3 w-3 shrink-0"
-                  style={{ color: isActive ? '#C85A32' : '#B7A698' }}
-                />
-                <span className="truncate">{tab.shortLabel}</span>
-                {tab.badge > 0 && (
-                  <span className="shrink-0 font-mono-num text-[10px] font-extrabold">({tab.badge})</span>
-                )}
-              </button>
-            );
-          })}
+        {/* Mobile / Tablet Workspace Switcher Rows (0px overflow at 390px) */}
+        <nav aria-label="Mobile Workspaces" className="space-y-1.5 pb-2.5 xl:hidden">
+          <div className="grid grid-cols-3 gap-1.5">
+            {tabs.slice(0, 3).map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeWorkspace === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-testid={`mobile-tab-${tab.id}`}
+                  onClick={() => onWorkspaceChange(tab.id)}
+                  className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-1.5 text-[10.5px] font-bold transition-all"
+                  style={{
+                    backgroundColor: isActive ? '#FAF6F0' : 'var(--bg-header-elevated)',
+                    borderColor: isActive ? '#FAF6F0' : 'var(--bg-header-border)',
+                    color: isActive ? '#231915' : '#D4C7BC',
+                  }}
+                >
+                  <Icon
+                    className="h-3 w-3 shrink-0"
+                    style={{ color: isActive ? '#C85A32' : '#B7A698' }}
+                  />
+                  <span className="truncate">{tab.shortLabel}</span>
+                  {tab.badge > 0 && (
+                    <span className="shrink-0 font-mono-num text-[10px] font-extrabold">
+                      ({tab.badge})
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {tabs.slice(3).map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeWorkspace === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-testid={`mobile-tab-${tab.id}`}
+                  onClick={() => onWorkspaceChange(tab.id)}
+                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[10.5px] font-bold transition-all"
+                  style={{
+                    backgroundColor: isActive ? '#FAF6F0' : 'var(--bg-header-elevated)',
+                    borderColor: isActive ? '#FAF6F0' : 'var(--bg-header-border)',
+                    color: isActive ? '#231915' : '#D4C7BC',
+                  }}
+                >
+                  <Icon
+                    className="h-3 w-3 shrink-0"
+                    style={{ color: isActive ? '#C85A32' : '#E8926E' }}
+                  />
+                  <span className="truncate">{tab.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
       </div>
     </header>

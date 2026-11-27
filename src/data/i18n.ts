@@ -6,9 +6,13 @@ export interface Dictionary {
     pos: string;
     kds: string;
     analytics: string;
+    menuLab: string;
+    queueLab: string;
     posShort: string;
     kdsShort: string;
     analyticsShort: string;
+    menuLabShort: string;
+    queueLabShort: string;
   };
   searchShortcut: string;
   searchPlaceholder: string;
@@ -292,10 +296,14 @@ export const I18N: Record<Language, Dictionary> = {
     workspaces: {
       pos: 'POS & Bàn',
       kds: 'Bếp KDS',
-      analytics: 'Doanh Thu & Kho',
+      analytics: 'Doanh Thu',
+      menuLab: 'BCG Menu',
+      queueLab: 'Tải Bếp M/M/c',
       posShort: 'POS & Bàn',
       kdsShort: 'Bếp KDS',
       analyticsShort: 'Doanh Thu',
+      menuLabShort: 'BCG Menu',
+      queueLabShort: 'Tải Bếp M/M/c',
     },
     searchShortcut: 'Tìm món / bàn',
     searchPlaceholder: 'Gõ tên món, mã SKU (CF-01), số bàn (T05) hoặc thao tác...',
@@ -568,19 +576,23 @@ export const I18N: Record<Language, Dictionary> = {
     },
     footer: {
       attribution: 'Built by TVT Studio · Custom POS & Retail Architecture',
-      stack: 'PulsePOS v3.0 · Multi-Tab BroadcastChannel KDS · .NET 10 Clean Architecture · EMVCo VietQR',
+      stack: 'PulsePOS v4.0 · Menu BCG Lab · Erlang-C Queue Sim · Multi-Tab KDS · .NET 10',
       status: 'Đồng bộ Multi-Tab Live & Sổ cái Local hoạt động',
     },
   },
   en: {
     appTagline: 'Multi-Branch F&B Cloud Terminal',
     workspaces: {
-      pos: 'POS & Tables',
-      kds: 'Kitchen KDS',
-      analytics: 'Analytics & Stock',
+      pos: 'POS',
+      kds: 'KDS',
+      analytics: 'Analytics',
+      menuLab: 'Menu BCG',
+      queueLab: 'Queue Sim',
       posShort: 'POS',
       kdsShort: 'KDS',
       analyticsShort: 'Analytics',
+      menuLabShort: 'Menu BCG',
+      queueLabShort: 'Queue Sim',
     },
     searchShortcut: 'Search SKU / table',
     searchPlaceholder: 'Type menu item, SKU (CF-01), table (T05), or workspace...',
@@ -853,7 +865,7 @@ export const I18N: Record<Language, Dictionary> = {
     },
     footer: {
       attribution: 'Built by TVT Studio · Custom POS & Retail Architecture',
-      stack: 'PulsePOS v3.0 · Multi-Tab BroadcastChannel KDS · .NET 10 Clean Architecture · EMVCo VietQR',
+      stack: 'PulsePOS v4.0 · Menu BCG Lab · Erlang-C Queue Sim · Multi-Tab KDS · .NET 10',
       status: 'Multi-Tab Live Sync & Local Ledger Active',
     },
   },

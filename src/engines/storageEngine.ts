@@ -89,7 +89,9 @@ export function parsePersistedLedger(
     const activeWorkspace: WorkspaceId =
       parsed.activeWorkspace === 'pos' ||
       parsed.activeWorkspace === 'kds' ||
-      parsed.activeWorkspace === 'analytics'
+      parsed.activeWorkspace === 'analytics' ||
+      parsed.activeWorkspace === 'menu-lab' ||
+      parsed.activeWorkspace === 'queue-lab'
         ? parsed.activeWorkspace
         : 'pos';
 

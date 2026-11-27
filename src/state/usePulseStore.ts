@@ -96,7 +96,15 @@ function readWorkspaceFromUrl(): WorkspaceId | null {
     if (typeof window === 'undefined') return null;
     const params = new URLSearchParams(window.location.search);
     const w = params.get('workspace');
-    if (w === 'pos' || w === 'kds' || w === 'analytics') return w;
+    if (
+      w === 'pos' ||
+      w === 'kds' ||
+      w === 'analytics' ||
+      w === 'menu-lab' ||
+      w === 'queue-lab'
+    ) {
+      return w;
+    }
     return null;
   } catch {
     return null;
