@@ -5,3 +5,8 @@ dist
 .env
 .env.*
 coverage
+backend/**/bin/
+backend/**/obj/
+backend/**/TestResults/
+*.user
+*.suo

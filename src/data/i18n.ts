@@ -14,6 +14,50 @@ export interface Dictionary {
   searchPlaceholder: string;
   branchLabel: string;
   shiftActive: string;
+  liveSync: {
+    label: string;
+    tabSingular: string;
+    tabPlural: string;
+    openKdsHint: string;
+    kdsOrderTitle: string;
+    kdsOrderDetail: string;
+    cashierReadyTitle: string;
+    cashierReadyDetail: string;
+    floorplanSyncedTitle: string;
+    floorplanSyncedDetail: string;
+  };
+  floorplanDesigner: {
+    triggerBtn: string;
+    title: string;
+    subtitle: string;
+    addSectionTitle: string;
+    codeLabel: string;
+    codePlaceholder: string;
+    zoneLabel: string;
+    seatsLabel: string;
+    addBtn: string;
+    existingTitle: string;
+    dineInCountSuffix: string;
+    availableBadge: string;
+    occupiedBadge: string;
+    protectedHint: string;
+    moveUp: string;
+    moveDown: string;
+    deleteBtn: string;
+    closeBtn: string;
+    addedToast: string;
+    removedToast: string;
+    errors: {
+      INVALID_CODE: string;
+      DUPLICATE_CODE: string;
+      INVALID_SEATS: string;
+      INVALID_ZONE: string;
+      TABLE_NOT_FOUND: string;
+      TABLE_OCCUPIED: string;
+      SYSTEM_CHANNEL: string;
+      LAST_DINE_IN_TABLE: string;
+    };
+  };
   categories: {
     all: string;
     coffee: string;
@@ -257,6 +301,50 @@ export const I18N: Record<Language, Dictionary> = {
     searchPlaceholder: 'Gõ tên món, mã SKU (CF-01), số bàn (T05) hoặc thao tác...',
     branchLabel: 'Chi nhánh',
     shiftActive: 'CA SÁNG ĐANG MỞ',
+    liveSync: {
+      label: 'Live Sync',
+      tabSingular: 'Tab',
+      tabPlural: 'Tabs',
+      openKdsHint: 'BroadcastChannel <50ms · Chạm để mở Tab Bếp KDS ghép nối',
+      kdsOrderTitle: 'Đồng bộ Live: Phiếu mới tại Bếp KDS',
+      kdsOrderDetail: 'Đã nhận tức thì từ máy POS qua BroadcastChannel',
+      cashierReadyTitle: 'Bếp KDS báo Sẵn Sàng Ra Món',
+      cashierReadyDetail: 'Đơn đã hoàn tất tại Bếp · Sẵn sàng phục vụ khách',
+      floorplanSyncedTitle: 'Sơ đồ bàn vừa đồng bộ Live',
+      floorplanSyncedDetail: 'Cấu hình bàn & khu vực đã cập nhật từ Tab quản lý',
+    },
+    floorplanDesigner: {
+      triggerBtn: 'Sửa Sơ Đồ',
+      title: 'Thiết Kế Sơ Đồ Bàn (Floorplan Designer)',
+      subtitle: 'Thêm bàn mới, đổi khu vực (Window / Patio / Bar / VIP), chỉnh số ghế 2–10 & bảo vệ bàn đang có khách',
+      addSectionTitle: 'Thêm Bàn Phục Vụ Mới',
+      codeLabel: 'Mã bàn',
+      codePlaceholder: 'VD: T09',
+      zoneLabel: 'Khu vực',
+      seatsLabel: 'Số ghế (2–10)',
+      addBtn: 'Thêm Bàn Vào Sơ Đồ',
+      existingTitle: 'Danh Sách Bàn Tại Quán',
+      dineInCountSuffix: 'bàn tại chỗ',
+      availableBadge: 'Đang Trống',
+      occupiedBadge: 'Có Khách · Được Bảo Vệ',
+      protectedHint: 'Bàn đang phục vụ hoặc chờ thanh toán được khóa xóa để tránh mất phiếu order.',
+      moveUp: 'Đẩy lên',
+      moveDown: 'Đẩy xuống',
+      deleteBtn: 'Xóa bàn',
+      closeBtn: 'Hoàn tất thiết kế',
+      addedToast: 'Đã thêm bàn mới vào sơ đồ & lưu tự động',
+      removedToast: 'Đã gỡ bàn trống khỏi sơ đồ chi nhánh',
+      errors: {
+        INVALID_CODE: 'Mã bàn cần tối thiểu 2 ký tự chữ hoặc số (VD: T09).',
+        DUPLICATE_CODE: 'Mã bàn này đã tồn tại trên sơ đồ chi nhánh.',
+        INVALID_SEATS: 'Sức chứa hợp lệ từ 2 đến 10 ghế cho mỗi bàn.',
+        INVALID_ZONE: 'Vui lòng chọn khu vực hợp lệ (Window / Patio / Bar / VIP).',
+        TABLE_NOT_FOUND: 'Không tìm thấy bàn cần thao tác.',
+        TABLE_OCCUPIED: 'Không thể xóa bàn đang có khách hoặc có phiếu order chưa thanh toán.',
+        SYSTEM_CHANNEL: 'Kênh Mang Đi / Giao Hàng là kênh hệ thống cố định.',
+        LAST_DINE_IN_TABLE: 'Phải giữ lại ít nhất 1 bàn phục vụ tại chỗ trên sơ đồ.',
+      },
+    },
     categories: {
       all: 'Tất Cả (12)',
       coffee: 'Cà Phê Đặc Sản',
@@ -480,8 +568,8 @@ export const I18N: Record<Language, Dictionary> = {
     },
     footer: {
       attribution: 'Built by TVT Studio · Custom POS & Retail Architecture',
-      stack: 'PulsePOS v2.0 VIP PRO · EMVCo VietQR · IndexedDB Ledger · Table QR KDS',
-      status: 'Đồng bộ Cloud & Sổ cái Local hoạt động',
+      stack: 'PulsePOS v3.0 · Multi-Tab BroadcastChannel KDS · .NET 10 Clean Architecture · EMVCo VietQR',
+      status: 'Đồng bộ Multi-Tab Live & Sổ cái Local hoạt động',
     },
   },
   en: {
@@ -498,6 +586,50 @@ export const I18N: Record<Language, Dictionary> = {
     searchPlaceholder: 'Type menu item, SKU (CF-01), table (T05), or workspace...',
     branchLabel: 'Branch',
     shiftActive: 'MORNING SHIFT LIVE',
+    liveSync: {
+      label: 'Live Sync',
+      tabSingular: 'Tab',
+      tabPlural: 'Tabs',
+      openKdsHint: 'BroadcastChannel <50ms · Click to open paired Kitchen KDS tab',
+      kdsOrderTitle: 'Live Sync: New Kitchen KDS Ticket',
+      kdsOrderDetail: 'Synced instantaneously from POS terminal via BroadcastChannel',
+      cashierReadyTitle: 'Kitchen KDS Bumped Ready',
+      cashierReadyDetail: 'Order is plated and ready at the pass for runner pickup',
+      floorplanSyncedTitle: 'Floorplan Synced Live',
+      floorplanSyncedDetail: 'Table layout & seating updated from paired manager tab',
+    },
+    floorplanDesigner: {
+      triggerBtn: 'Edit Floorplan',
+      title: 'Interactive Floorplan Table Designer',
+      subtitle: 'Add new tables, assign zones (Window / Patio / Bar / VIP), configure 2–10 seats & guard occupied tables',
+      addSectionTitle: 'Add New Dine-In Table',
+      codeLabel: 'Table Code',
+      codePlaceholder: 'e.g. T09',
+      zoneLabel: 'Zone',
+      seatsLabel: 'Seating Capacity (2–10)',
+      addBtn: 'Add Table to Floorplan',
+      existingTitle: 'Configured Dine-In Tables',
+      dineInCountSuffix: 'dine-in tables',
+      availableBadge: 'Idle',
+      occupiedBadge: 'Occupied · Protected',
+      protectedHint: 'Occupied tables with active items or KDS tickets cannot be deleted until settled.',
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      deleteBtn: 'Remove table',
+      closeBtn: 'Done Designing',
+      addedToast: 'New table added to floorplan & persisted',
+      removedToast: 'Idle table removed from branch floorplan',
+      errors: {
+        INVALID_CODE: 'Table code must be at least 2 alphanumeric characters (e.g. T09).',
+        DUPLICATE_CODE: 'A table with this code already exists on this branch.',
+        INVALID_SEATS: 'Seating capacity must be an integer between 2 and 10.',
+        INVALID_ZONE: 'Please pick a valid zone (Window / Patio / Bar / VIP).',
+        TABLE_NOT_FOUND: 'Table not found.',
+        TABLE_OCCUPIED: 'Cannot delete an occupied table with active check or KDS ticket.',
+        SYSTEM_CHANNEL: 'Takeaway and Delivery are protected system fulfillment channels.',
+        LAST_DINE_IN_TABLE: 'At least one dine-in table must remain on the floorplan.',
+      },
+    },
     categories: {
       all: 'All Items (12)',
       coffee: 'Specialty Coffee',
@@ -721,8 +853,8 @@ export const I18N: Record<Language, Dictionary> = {
     },
     footer: {
       attribution: 'Built by TVT Studio · Custom POS & Retail Architecture',
-      stack: 'PulsePOS v2.0 VIP PRO · EMVCo VietQR · IndexedDB Ledger · Table QR KDS',
-      status: 'Cloud Sync & Local Ledger Active',
+      stack: 'PulsePOS v3.0 · Multi-Tab BroadcastChannel KDS · .NET 10 Clean Architecture · EMVCo VietQR',
+      status: 'Multi-Tab Live Sync & Local Ledger Active',
     },
   },
 };

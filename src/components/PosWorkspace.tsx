@@ -5,6 +5,7 @@ import {
   ChefHat,
   Clock,
   Minus,
+  PencilRuler,
   Plus,
   QrCode,
   Receipt,
@@ -48,6 +49,7 @@ interface PosWorkspaceProps {
   onToggleVat: () => void;
   onOpenSplitBill: () => void;
   onOpenTableQr: () => void;
+  onOpenFloorplanDesigner: () => void;
   onFireKdsOnly: () => void;
   onFireAndPay: () => void;
 }
@@ -76,6 +78,7 @@ export function PosWorkspace({
   onToggleVat,
   onOpenSplitBill,
   onOpenTableQr,
+  onOpenFloorplanDesigner,
   onFireKdsOnly,
   onFireAndPay,
 }: PosWorkspaceProps) {
@@ -154,6 +157,20 @@ export function PosWorkspace({
                   <span>{dict.tableStatus[leg.status]}</span>
                 </span>
               ))}
+              <button
+                type="button"
+                data-testid="edit-floorplan-btn"
+                onClick={onOpenFloorplanDesigner}
+                className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors hover:opacity-90"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <PencilRuler className="h-3.5 w-3.5" style={{ color: 'var(--accent-amber)' }} />
+                <span>{dict.floorplanDesigner.triggerBtn}</span>
+              </button>
               <button
                 type="button"
                 data-testid="pos-table-qr-btn"

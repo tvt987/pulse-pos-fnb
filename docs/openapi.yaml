@@ -1,0 +1,538 @@
+openapi: 3.1.0
+info:
+  title: PulsePOS F&B Multi-Branch Hospitality API
+  version: 3.0.0
+  summary: Multi-branch POS pricing, atomic BOM recipe inventory deduction, KDS SLA state machine, Auto-PO restock engine, and NAPAS EMVCo VietQR payload API.
+  description: |
+    Clean Architecture `.NET 10` backend powering **PulsePOS & Cloud F&B v3.0**.
+    Designed for zero-downtime specialty coffee roasteries and multi-branch bistros with:
+    - Strictly idempotent order submission (`Idempotency-Key`)
+    - Atomic recipe + modifier BOM inventory deduction (`409 Conflict` with zero partial stock mutation)
+    - Strict forward Kitchen Display System (KDS) SLA state machine (`QUEUED -> PREPARING -> READY -> SERVED`)
+    - Automated Purchase Order (Auto-PO) restock recommendations
+    - NAPAS 247 EMVCo Merchant-Presented VietQR payload builder with verified CRC-16/CCITT-FALSE checksums.
+  contact:
+    name: TVT Studio · Custom POS & Retail Architecture
+    url: https://github.com/tvt987/pulse-pos-fnb
+servers:
+  - url: http://localhost:5080
+    description: Local .NET 10 Docker / Kestrel API
+  - url: http://localhost:8080
+    description: Local Nginx Reverse Proxy (Docker Compose)
+tags:
+  - name: System
+    description: Runtime health and multi-branch readiness probes
+  - name: Orders
+    description: Idempotent multi-branch order pricing, split-bill calculation, and atomic BOM deduction
+  - name: KDS
+    description: Kitchen Display System ticket SLA state transitions
+  - name: Inventory
+    description: Branch ingredient balances and automated purchase order (Auto-PO) generation
+  - name: Payments
+    description: NAPAS 247 EMVCo VietQR payload generation and CRC-16 verification
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Service health and loaded branch directory
+      operationId: getHealth
+      responses:
+        '200':
+          description: API healthy and ready to accept multi-branch traffic
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, version, runtime, branches, timestampUtc]
+                properties:
+                  status:
+                    type: string
+                    const: healthy
+                  service:
+                    type: string
+                    example: PulsePos.Api
+                  version:
+                    type: string
+                    example: 3.0.0
+                  runtime:
+                    type: string
+                    example: .NET 10
+                  branches:
+                    type: array
+                    items:
+                      type: string
+                    example: [q1-nguyenhue, q2-thaodien, q7-phumyhung]
+                  timestampUtc:
+                    type: string
+                    format: date-time
+
+  /api/v1/branches/{branchId}/orders:
+    post:
+      tags: [Orders]
+      summary: Create branch order with atomic BOM inventory deduction and KDS ticket enqueue
+      operationId: createBranchOrder
+      parameters:
+        - name: branchId
+          in: path
+          required: true
+          description: Branch identifier (`q1-nguyenhue`, `q2-thaodien`, `q7-phumyhung`)
+          schema:
+            type: string
+            enum: [q1-nguyenhue, q2-thaodien, q7-phumyhung]
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated unique key ensuring exactly-once stock deduction and KDS dispatch on network retries.
+          schema:
+            type: string
+            minLength: 1
+            example: pos-q1-t04-20261128-001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '201':
+          description: Order created, recipe inventory atomically deducted, and KDS ticket enqueued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateOrderResponse'
+        '200':
+          description: Idempotent replay returning the exact previously created order without duplicating stock deduction
+          headers:
+            X-Idempotency-Replay:
+              description: Always `true` on replayed responses
+              schema:
+                type: string
+                const: 'true'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateOrderResponse'
+        '400':
+          description: Missing `Idempotency-Key`, invalid menu item/modifier, voucher min-spend failure, or unsupported VAT rate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Unknown branch identifier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Atomic recipe stock depletion — entire order rejected with zero partial stock mutation and urgent Auto-PO alerts triggered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockConflictResponse'
+
+  /api/v1/kds/tickets/{ticketId}/advance:
+    patch:
+      tags: [KDS]
+      summary: Advance a KDS ticket along the strict SLA state machine (QUEUED -> PREPARING -> READY -> SERVED)
+      operationId: advanceKdsTicket
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: kds-q1-nh-1049
+      requestBody:
+        required: false
+        description: Optional explicit target status check; omit to advance automatically to the next stage.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                targetStatus:
+                  $ref: '#/components/schemas/KdsStatus'
+      responses:
+        '200':
+          description: KDS ticket advanced with calculated SLA elapsed seconds and tier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvanceKdsResponse'
+        '404':
+          description: KDS ticket not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Invalid state jump or ticket already in terminal `SERVED` state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/v1/branches/{branchId}/inventory/auto-po:
+    get:
+      tags: [Inventory]
+      summary: Retrieve live branch ingredient inventory and automated restock Purchase Order (Auto-PO)
+      operationId: getBranchAutoPo
+      parameters:
+        - name: branchId
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [q1-nguyenhue, q2-thaodien, q7-phumyhung]
+      responses:
+        '200':
+          description: Current branch Auto-PO restock alerts and live ingredient stock snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchAutoPoResponse'
+        '404':
+          description: Unknown branch identifier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/v1/payments/vietqr:
+    post:
+      tags: [Payments]
+      summary: Generate verified NAPAS 247 EMVCo VietQR payload with CRC-16/CCITT-FALSE checksum
+      operationId: generateVietQr
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VietQrRequest'
+      responses:
+        '200':
+          description: Verified EMVCo VietQR payload string, CRC-16 checksum, and live VietQR image URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VietQrPayloadResult'
+        '400':
+          description: Invalid 6-digit NAPAS bank BIN, account number, or negative VND amount
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+components:
+  schemas:
+    KdsStatus:
+      type: string
+      enum: [QUEUED, PREPARING, READY, SERVED]
+
+    KdsSlaTier:
+      type: string
+      enum: [Normal, Warning, Critical]
+
+    StockStatus:
+      type: string
+      enum: [Healthy, Low, Critical]
+
+    OrderLineInput:
+      type: object
+      required: [menuItemId, quantity]
+      properties:
+        menuItemId:
+          type: string
+          example: item-dirty-matcha
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+          example: 2
+        modifierIds:
+          type: array
+          items:
+            type: string
+          example: [size-l, addon-oat]
+        note:
+          type: string
+          example: Less ice
+
+    CreateOrderRequest:
+      type: object
+      required: [tableId, lines]
+      properties:
+        tableId:
+          type: string
+          example: T04
+        channel:
+          type: string
+          enum: [dine-in, takeaway, delivery]
+          default: dine-in
+        lines:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/OrderLineInput'
+        voucherCode:
+          type: ['string', 'null']
+          example: PULSE10
+        vatEnabled:
+          type: boolean
+          default: true
+        vatRate:
+          type: number
+          enum: [0.08, 0.10]
+          default: 0.08
+        splitGuestCount:
+          type: ['integer', 'null']
+          minimum: 2
+          maximum: 10
+          example: 3
+
+    PricedOrderLine:
+      type: object
+      required: [lineId, menuItemId, sku, nameEn, station, basePriceVnd, quantity, modifierIds, note, unitPriceVnd, lineTotalVnd]
+      properties:
+        lineId: { type: string }
+        menuItemId: { type: string }
+        sku: { type: string }
+        nameEn: { type: string }
+        station: { type: string }
+        basePriceVnd: { type: integer, format: int64 }
+        quantity: { type: integer }
+        modifierIds:
+          type: array
+          items: { type: string }
+        note: { type: string }
+        unitPriceVnd: { type: integer, format: int64 }
+        lineTotalVnd: { type: integer, format: int64 }
+
+    SplitBillResult:
+      type: object
+      required: [guestCount, totalVnd, shares]
+      properties:
+        guestCount: { type: integer }
+        totalVnd: { type: integer, format: int64 }
+        shares:
+          type: array
+          items:
+            type: object
+            required: [guestIndex, amountVnd]
+            properties:
+              guestIndex: { type: integer }
+              amountVnd: { type: integer, format: int64 }
+
+    OrderPricingSummary:
+      type: object
+      required: [subtotalVnd, discountVnd, taxableAmountVnd, vatEnabled, vatRate, vatVnd, grandTotalVnd, itemCount]
+      properties:
+        subtotalVnd: { type: integer, format: int64 }
+        discountVnd: { type: integer, format: int64 }
+        appliedVoucherCode: { type: ['string', 'null'] }
+        taxableAmountVnd: { type: integer, format: int64 }
+        vatEnabled: { type: boolean }
+        vatRate: { type: number }
+        vatVnd: { type: integer, format: int64 }
+        grandTotalVnd: { type: integer, format: int64 }
+        itemCount: { type: integer }
+        equalSplit:
+          oneOf:
+            - $ref: '#/components/schemas/SplitBillResult'
+            - type: 'null'
+
+    KdsTicket:
+      type: object
+      required: [ticketId, orderCode, branchId, tableId, channel, status, createdAtUtc, items]
+      properties:
+        ticketId: { type: string }
+        orderCode: { type: string }
+        branchId: { type: string }
+        tableId: { type: string }
+        channel: { type: string }
+        status: { $ref: '#/components/schemas/KdsStatus' }
+        createdAtUtc: { type: string, format: date-time }
+        startedAtUtc: { type: ['string', 'null'], format: date-time }
+        readyAtUtc: { type: ['string', 'null'], format: date-time }
+        servedAtUtc: { type: ['string', 'null'], format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            required: [lineId, menuItemId, sku, nameEn, station, quantity, modifiers, note, completed]
+            properties:
+              lineId: { type: string }
+              menuItemId: { type: string }
+              sku: { type: string }
+              nameEn: { type: string }
+              station: { type: string }
+              quantity: { type: integer }
+              modifiers:
+                type: array
+                items: { type: string }
+              note: { type: string }
+              completed: { type: boolean }
+
+    AutoPoLine:
+      type: object
+      required: [ingredientId, sku, nameEn, unit, currentStock, lowThreshold, criticalThreshold, status, priority, recommendedOrderQuantity, unitCostVnd, estimatedCostVnd]
+      properties:
+        ingredientId: { type: string }
+        sku: { type: string }
+        nameEn: { type: string }
+        unit: { type: string }
+        currentStock: { type: integer }
+        lowThreshold: { type: integer }
+        criticalThreshold: { type: integer }
+        status: { $ref: '#/components/schemas/StockStatus' }
+        priority: { type: string, enum: [URGENT, REORDER] }
+        recommendedOrderQuantity: { type: integer }
+        unitCostVnd: { type: integer, format: int64 }
+        estimatedCostVnd: { type: integer, format: int64 }
+
+    CreateOrderResponse:
+      type: object
+      required: [orderCode, branchId, tableId, channel, idempotencyKey, idempotentReplay, createdAtUtc, lines, pricing, kdsTicket, deductedIngredients, triggeredRestockAlerts]
+      properties:
+        orderCode: { type: string, example: POS-1049 }
+        branchId: { type: string }
+        tableId: { type: string }
+        channel: { type: string }
+        idempotencyKey: { type: string }
+        idempotentReplay: { type: boolean }
+        createdAtUtc: { type: string, format: date-time }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/PricedOrderLine' }
+        pricing: { $ref: '#/components/schemas/OrderPricingSummary' }
+        kdsTicket: { $ref: '#/components/schemas/KdsTicket' }
+        deductedIngredients:
+          type: object
+          additionalProperties: { type: integer }
+        triggeredRestockAlerts:
+          type: array
+          items: { $ref: '#/components/schemas/AutoPoLine' }
+
+    StockConflictResponse:
+      type: object
+      required: [errorCode, message, branchId, shortages, autoPoTriggered, autoPoAlerts]
+      properties:
+        errorCode: { type: string, const: INSUFFICIENT_INVENTORY }
+        message: { type: string }
+        branchId: { type: string }
+        shortages:
+          type: array
+          items:
+            type: object
+            required: [ingredientId, sku, nameEn, unit, requiredAmount, availableStock, deficitAmount]
+            properties:
+              ingredientId: { type: string }
+              sku: { type: string }
+              nameEn: { type: string }
+              unit: { type: string }
+              requiredAmount: { type: integer }
+              availableStock: { type: integer }
+              deficitAmount: { type: integer }
+        autoPoTriggered: { type: boolean }
+        autoPoAlerts:
+          type: array
+          items: { $ref: '#/components/schemas/AutoPoLine' }
+
+    AdvanceKdsResponse:
+      type: object
+      required: [ticket, previousStatus, currentStatus, slaElapsedSeconds, slaTier, slaMet]
+      properties:
+        ticket: { $ref: '#/components/schemas/KdsTicket' }
+        previousStatus: { $ref: '#/components/schemas/KdsStatus' }
+        currentStatus: { $ref: '#/components/schemas/KdsStatus' }
+        slaElapsedSeconds: { type: integer }
+        slaTier: { $ref: '#/components/schemas/KdsSlaTier' }
+        slaMet: { type: boolean }
+
+    InventoryItem:
+      type: object
+      required: [id, sku, nameEn, category, unit, openingStock, currentStock, lowThreshold, criticalThreshold, restockStep, unitCostVnd]
+      properties:
+        id: { type: string }
+        sku: { type: string }
+        nameEn: { type: string }
+        category: { type: string }
+        unit: { type: string }
+        openingStock: { type: integer }
+        currentStock: { type: integer }
+        lowThreshold: { type: integer }
+        criticalThreshold: { type: integer }
+        restockStep: { type: integer }
+        unitCostVnd: { type: integer, format: int64 }
+
+    BranchAutoPoResponse:
+      type: object
+      required: [purchaseOrder, inventorySnapshot, activeRestockAlertCount]
+      properties:
+        purchaseOrder:
+          type: object
+          required: [poNumber, branchId, branchShortCode, branchNameEn, generatedAtUtc, lines, totalLines, criticalCount, totalEstimatedCostVnd]
+          properties:
+            poNumber: { type: string }
+            branchId: { type: string }
+            branchShortCode: { type: string }
+            branchNameEn: { type: string }
+            generatedAtUtc: { type: string, format: date-time }
+            lines:
+              type: array
+              items: { $ref: '#/components/schemas/AutoPoLine' }
+            totalLines: { type: integer }
+            criticalCount: { type: integer }
+            totalEstimatedCostVnd: { type: integer, format: int64 }
+        inventorySnapshot:
+          type: array
+          items: { $ref: '#/components/schemas/InventoryItem' }
+        activeRestockAlertCount: { type: integer }
+
+    VietQrRequest:
+      type: object
+      required: [amountVnd]
+      properties:
+        bankBin:
+          type: string
+          default: '970407'
+          example: '970407'
+        accountNo:
+          type: string
+          default: '19077742964012'
+          example: '19077742964012'
+        accountName:
+          type: string
+          default: TRUONG VAN TINH
+        amountVnd:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 264384
+        memo:
+          type: ['string', 'null']
+          example: PULSEPOS Q1NH POS1049 T01
+
+    VietQrPayloadResult:
+      type: object
+      required: [bankBin, accountNo, accountName, amountVnd, sanitizedMemo, isDynamic, emvPayload, crc16, crcValid, liveVietQrImageUrl]
+      properties:
+        bankBin: { type: string }
+        accountNo: { type: string }
+        accountName: { type: string }
+        amountVnd: { type: integer, format: int64 }
+        sanitizedMemo: { type: string }
+        isDynamic: { type: boolean }
+        emvPayload: { type: string }
+        crc16: { type: string, example: 8B4C }
+        crcValid: { type: boolean }
+        liveVietQrImageUrl: { type: string, format: uri }
+
+    ApiError:
+      type: object
+      required: [errorCode, message]
+      properties:
+        errorCode: { type: string }
+        message: { type: string }

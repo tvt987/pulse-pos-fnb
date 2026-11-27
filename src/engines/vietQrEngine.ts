@@ -1,4 +1,7 @@
 import QRCode from 'qrcode';
+import { buildAutoFillOrderMemo, sanitizeOrderMemo } from './vietQrMemo';
+
+export { buildAutoFillOrderMemo, sanitizeOrderMemo };
 
 export interface TechcombankVietQrConfig {
   bankCode: string;
@@ -19,35 +22,6 @@ export const TECHCOMBANK_VIETQR_CONFIG: TechcombankVietQrConfig = {
 function tlv(tag: string, value: string): string {
   const len = value.length.toString().padStart(2, '0');
   return `${tag}${len}${value}`;
-}
-
-/**
- * Strips Vietnamese diacritics and unsafe characters so banking apps
- * parse Tag 62-08 transfer memos cleanly across NAPAS 247 rails.
- */
-export function sanitizeOrderMemo(raw: string, maxLength = 45): string {
-  const stripped = raw
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9\s-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toUpperCase();
-
-  return stripped.slice(0, maxLength).trim();
-}
-
-export function buildAutoFillOrderMemo(
-  branchShortCode: string,
-  orderCode: string,
-  tableCode: string
-): string {
-  const cleanBranch = branchShortCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-  const cleanOrder = orderCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-  const cleanTable = tableCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-  return sanitizeOrderMemo(`PULSEPOS ${cleanBranch} ${cleanOrder} ${cleanTable}`, 45);
 }
 
 /**

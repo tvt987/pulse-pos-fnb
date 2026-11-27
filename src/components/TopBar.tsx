@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   Moon,
   QrCode,
+  Radio,
   Sun,
 } from 'lucide-react';
 import type {
@@ -33,9 +34,12 @@ interface TopBarProps {
   activeTableCount: number;
   kdsActiveCount: number;
   lowStockCount: number;
+  connectedTabs: number;
+  lastSyncLatencyMs: number | null;
   nowMs: number;
   onOpenCommandPalette: () => void;
   onOpenTableQr: () => void;
+  onOpenPairedKdsTab: () => void;
 }
 
 export function TopBar({
@@ -53,9 +57,12 @@ export function TopBar({
   activeTableCount,
   kdsActiveCount,
   lowStockCount,
+  connectedTabs,
+  lastSyncLatencyMs,
   nowMs,
   onOpenCommandPalette,
   onOpenTableQr,
+  onOpenPairedKdsTab,
 }: TopBarProps) {
   const clockStr = new Date(nowMs).toLocaleTimeString('en-GB', {
     hour: '2-digit',
@@ -271,8 +278,48 @@ export function TopBar({
             })}
           </nav>
 
-          {/* Right Utilities: Table QR, Cmd+K, Currency, Lang, Theme */}
-          <div className="flex items-center gap-1.5">
+          {/* Right Utilities: Live Sync, Table QR, Cmd+K, Currency, Lang, Theme */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Multi-Tab BroadcastChannel Live Sync Pill */}
+            <button
+              type="button"
+              onClick={onOpenPairedKdsTab}
+              data-testid="live-sync-pill"
+              className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors hover:opacity-95"
+              style={{
+                backgroundColor:
+                  connectedTabs > 1
+                    ? 'rgba(45, 106, 79, 0.34)'
+                    : 'rgba(250, 246, 240, 0.08)',
+                borderColor:
+                  connectedTabs > 1
+                    ? 'rgba(143, 224, 182, 0.5)'
+                    : 'rgba(250, 246, 240, 0.18)',
+                color: connectedTabs > 1 ? '#A7E3C1' : '#E7DDD3',
+              }}
+              title={
+                lastSyncLatencyMs !== null
+                  ? `${dict.liveSync.openKdsHint} (${lastSyncLatencyMs}ms)`
+                  : dict.liveSync.openKdsHint
+              }
+            >
+              <span
+                className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+                  connectedTabs > 1 ? 'sla-critical-dot' : ''
+                }`}
+                style={{
+                  backgroundColor: connectedTabs > 1 ? '#6AD09D' : '#E8926E',
+                }}
+              />
+              <Radio className="hidden h-3 w-3 shrink-0 xl:inline" />
+              <span className="font-mono-num">
+                {dict.liveSync.label} · {connectedTabs}{' '}
+                {connectedTabs === 1
+                  ? dict.liveSync.tabSingular
+                  : dict.liveSync.tabPlural}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={onOpenTableQr}

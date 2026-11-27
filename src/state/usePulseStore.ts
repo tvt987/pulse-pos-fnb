@@ -14,6 +14,7 @@ import type {
 } from '../types/pos';
 import { BRANCH_PROFILES, createInitialBranchState } from '../data/branches';
 import { DRINK_ADDON_MODIFIERS, DRINK_SIZE_MODIFIERS, MENU_MAP } from '../data/menu';
+import { I18N } from '../data/i18n';
 import {
   calculateTicketPricing,
   createOrderLine,
@@ -21,7 +22,7 @@ import {
   updateOrderLineQuantity,
 } from '../engines/pricingEngine';
 import { calculateCashChange, formatOrderCode } from '../engines/paymentEngine';
-import { buildAutoFillOrderMemo } from '../engines/vietQrEngine';
+import { buildAutoFillOrderMemo } from '../engines/vietQrMemo';
 import {
   computeKdsTelemetry,
   createKdsTicketFromOrder,
@@ -44,6 +45,21 @@ import {
   loadShiftLedgerSync,
   persistShiftLedger,
 } from '../engines/storageEngine';
+import {
+  HEARTBEAT_INTERVAL_MS,
+  PosSyncBus,
+  type PosSyncReason,
+  type PosSyncSummary,
+} from '../engines/posSyncEngine';
+import {
+  addFloorplanTable,
+  removeFloorplanTable,
+  reorderFloorplanTable,
+  updateFloorplanTable,
+  type FloorplanMutationResult,
+  type NewTableDraft,
+  type TableUpdatePatch,
+} from '../engines/floorplanEditorEngine';
 
 export interface ToastMessage {
   id: string;
@@ -75,12 +91,25 @@ function createFreshBranches(nowMs: number): Record<BranchId, BranchState> {
   };
 }
 
+function readWorkspaceFromUrl(): WorkspaceId | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const w = params.get('workspace');
+    if (w === 'pos' || w === 'kds' || w === 'analytics') return w;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function usePulseStore() {
   const [bootBundle] = useState(() => {
     const bootNow = Date.now();
     const fresh = createFreshBranches(bootNow);
     const hydrated = loadShiftLedgerSync(fresh);
-    return { bootNow, fresh, hydrated };
+    const urlWorkspace = readWorkspaceFromUrl();
+    return { bootNow, fresh, hydrated, urlWorkspace };
   });
 
   const [nowMs, setNowMs] = useState<number>(bootBundle.bootNow);
@@ -95,7 +124,7 @@ export function usePulseStore() {
   const [currency, setCurrency] = useState<Currency>(bootBundle.hydrated?.currency ?? 'VND');
   const [theme, setTheme] = useState<ThemeMode>(bootBundle.hydrated?.theme ?? 'light');
   const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>(
-    bootBundle.hydrated?.activeWorkspace ?? 'pos'
+    bootBundle.urlWorkspace ?? bootBundle.hydrated?.activeWorkspace ?? 'pos'
   );
   const [activeBranchId, setActiveBranchId] = useState<BranchId>(
     bootBundle.hydrated?.activeBranchId ?? 'q1-nguyenhue'
@@ -103,9 +132,26 @@ export function usePulseStore() {
   const [selectedTableId, setSelectedTableId] = useState<string>('T01');
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
+  const [connectedTabs, setConnectedTabs] = useState<number>(1);
+  const [lastSyncLatencyMs, setLastSyncLatencyMs] = useState<number | null>(null);
+
   const [branchStates, setBranchStates] = useState<Record<BranchId, BranchState>>(
     () => bootBundle.hydrated?.branchStates ?? bootBundle.fresh
   );
+
+  const branchStatesRef = useRef(branchStates);
+  branchStatesRef.current = branchStates;
+
+  const languageRef = useRef(language);
+  languageRef.current = language;
+
+  const activeWorkspaceRef = useRef(activeWorkspace);
+  activeWorkspaceRef.current = activeWorkspace;
+
+  const activeBranchIdRef = useRef(activeBranchId);
+  activeBranchIdRef.current = activeBranchId;
+
+  const syncBusRef = useRef<PosSyncBus | null>(null);
 
   // If localStorage had no snapshot, check durable IndexedDB backup once on boot
   const idbCheckedRef = useRef(false);
@@ -116,7 +162,9 @@ export function usePulseStore() {
       if (!idbLedger) return;
       setBranchStates(idbLedger.branchStates);
       setActiveBranchId(idbLedger.activeBranchId);
-      setActiveWorkspace(idbLedger.activeWorkspace);
+      if (!bootBundle.urlWorkspace) {
+        setActiveWorkspace(idbLedger.activeWorkspace);
+      }
       setLanguage(idbLedger.language);
       setCurrency(idbLedger.currency);
       setTheme(idbLedger.theme);
@@ -157,13 +205,92 @@ export function usePulseStore() {
   // Auto-dismiss toasts cleanly
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 4200);
+    const t = window.setTimeout(() => setToast(null), 4600);
     return () => window.clearTimeout(t);
   }, [toast]);
 
   const showToast = useCallback((tone: ToastMessage['tone'], title: string, detail?: string) => {
-    setToast({ id: `${Date.now()}`, tone, title, detail });
+    setToast({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, tone, title, detail });
   }, []);
+
+  // Real Multi-Tab BroadcastChannel('pulsepos_fnb_live_v3') Live POS <-> KDS Sync Bus
+  useEffect(() => {
+    const bus = new PosSyncBus({
+      initialWorkspace: activeWorkspaceRef.current,
+      initialBranchId: activeBranchIdRef.current,
+      onPeersChange: (count) => {
+        setConnectedTabs(count);
+      },
+      onRemoteStateSync: (message, latencyMs) => {
+        setLastSyncLatencyMs(latencyMs);
+
+        if (message.reason === 'SHIFT_RESET' && message.allBranchStates) {
+          setBranchStates(message.allBranchStates);
+        } else {
+          setBranchStates((prev) => ({
+            ...prev,
+            [message.branchId]: message.branchState,
+          }));
+        }
+
+        const lang = languageRef.current;
+        const dict = I18N[lang];
+        const summary = message.summary;
+
+        if (message.reason === 'KDS_READY') {
+          const orderPart = summary?.orderCode ? ` · ${summary.orderCode}` : '';
+          const tablePart = summary?.tableLabel ? ` (${summary.tableLabel[lang]})` : '';
+          showToast(
+            'emerald',
+            `${dict.liveSync.cashierReadyTitle}${orderPart}`,
+            `${dict.liveSync.cashierReadyDetail}${tablePart}`
+          );
+        } else if (
+          message.reason === 'ORDER_FIRED' ||
+          message.reason === 'TABLE_QR_ORDER' ||
+          message.reason === 'DELIVERY_ORDER'
+        ) {
+          const orderPart = summary?.orderCode ? ` · ${summary.orderCode}` : '';
+          const tablePart = summary?.tableLabel ? `${summary.tableLabel[lang]} · ` : '';
+          showToast(
+            'amber',
+            `${dict.liveSync.kdsOrderTitle}${orderPart}`,
+            `${tablePart}${dict.liveSync.kdsOrderDetail} (${latencyMs}ms)`
+          );
+        } else if (message.reason === 'FLOORPLAN_UPDATED') {
+          showToast(
+            'sky',
+            dict.liveSync.floorplanSyncedTitle,
+            `${dict.liveSync.floorplanSyncedDetail} (${latencyMs}ms)`
+          );
+        }
+      },
+    });
+
+    syncBusRef.current = bus;
+
+    const heartbeatId = window.setInterval(() => {
+      bus.sendHeartbeat();
+      bus.pruneStalePeers();
+    }, HEARTBEAT_INTERVAL_MS);
+
+    const onBeforeUnload = () => {
+      bus.dispose();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.clearInterval(heartbeatId);
+      bus.dispose();
+      syncBusRef.current = null;
+    };
+  }, [showToast]);
+
+  // Announce workspace / branch changes to connected peer tabs
+  useEffect(() => {
+    syncBusRef.current?.updateLocalContext(activeWorkspace, activeBranchId);
+  }, [activeWorkspace, activeBranchId]);
 
   const currentBranch = BRANCH_PROFILES[activeBranchId];
   const currentState = branchStates[activeBranchId];
@@ -214,19 +341,37 @@ export function usePulseStore() {
     [currentState.tables]
   );
 
-  const updateBranchState = useCallback(
-    (updater: (prev: BranchState) => BranchState) => {
-      setBranchStates((prevAll) => ({
-        ...prevAll,
-        [activeBranchId]: updater(prevAll[activeBranchId]),
-      }));
+  const commitBranchMutation = useCallback(
+    (
+      updater: (prev: BranchState) => BranchState,
+      syncMeta?: { reason: PosSyncReason; summary?: PosSyncSummary }
+    ) => {
+      const current = branchStatesRef.current[activeBranchId];
+      const next = updater(current);
+      const nextAll: Record<BranchId, BranchState> = {
+        ...branchStatesRef.current,
+        [activeBranchId]: next,
+      };
+      branchStatesRef.current = nextAll;
+      setBranchStates(nextAll);
+
+      if (syncMeta) {
+        syncBusRef.current?.publishStateSync({
+          branchId: activeBranchId,
+          branchState: next,
+          reason: syncMeta.reason,
+          summary: syncMeta.summary,
+        });
+      }
+      return next;
     },
     [activeBranchId]
   );
 
   const switchBranch = useCallback((branchId: BranchId) => {
     setActiveBranchId(branchId);
-    setSelectedTableId('T01');
+    const firstTableId = branchStatesRef.current[branchId]?.tables[0]?.id ?? 'T01';
+    setSelectedTableId(firstTableId);
   }, []);
 
   const addItemToTable = useCallback(
@@ -241,7 +386,7 @@ export function usePulseStore() {
       const sig = getLineSignature(item.id, modifiers, note);
       const stamp = Date.now();
 
-      updateBranchState((prev) => ({
+      commitBranchMutation((prev) => ({
         ...prev,
         tables: prev.tables.map((table) => {
           if (table.id !== tId) return table;
@@ -271,12 +416,12 @@ export function usePulseStore() {
         }),
       }));
     },
-    [selectedTableId, updateBranchState]
+    [selectedTableId, commitBranchMutation]
   );
 
   const changeLineQuantity = useCallback(
     (lineId: string, delta: number) => {
-      updateBranchState((prev) => ({
+      commitBranchMutation((prev) => ({
         ...prev,
         tables: prev.tables.map((table) => {
           if (table.id !== selectedTableId) return table;
@@ -297,11 +442,11 @@ export function usePulseStore() {
         }),
       }));
     },
-    [selectedTableId, updateBranchState]
+    [selectedTableId, commitBranchMutation]
   );
 
   const clearActiveTicket = useCallback(() => {
-    updateBranchState((prev) => ({
+    commitBranchMutation((prev) => ({
       ...prev,
       tables: prev.tables.map((table) =>
         table.id === selectedTableId
@@ -317,31 +462,31 @@ export function usePulseStore() {
           : table
       ),
     }));
-  }, [selectedTableId, updateBranchState]);
+  }, [selectedTableId, commitBranchMutation]);
 
   const setActivePromoCode = useCallback(
     (code: string) => {
-      updateBranchState((prev) => ({
+      commitBranchMutation((prev) => ({
         ...prev,
         tables: prev.tables.map((table) =>
           table.id === selectedTableId ? { ...table, promoCode: code.toUpperCase() } : table
         ),
       }));
     },
-    [selectedTableId, updateBranchState]
+    [selectedTableId, commitBranchMutation]
   );
 
   const toggleActiveVat = useCallback(() => {
-    updateBranchState((prev) => ({
+    commitBranchMutation((prev) => ({
       ...prev,
       tables: prev.tables.map((table) =>
         table.id === selectedTableId ? { ...table, vatEnabled: !table.vatEnabled } : table
       ),
     }));
-  }, [selectedTableId, updateBranchState]);
+  }, [selectedTableId, commitBranchMutation]);
 
   const fireActiveTableToKds = useCallback((): string | null => {
-    const state = branchStates[activeBranchId];
+    const state = branchStatesRef.current[activeBranchId];
     const table = state.tables.find((t) => t.id === selectedTableId);
     if (!table || table.lines.length === 0) return null;
 
@@ -367,21 +512,32 @@ export function usePulseStore() {
 
     const { updatedInventory } = deductInventoryForOrder(state.inventory, table.lines, MENU_MAP);
 
-    updateBranchState((prev) => ({
-      ...prev,
-      orderSeq: nextSeq,
-      kdsTickets: [kdsTicket, ...prev.kdsTickets],
-      inventory: updatedInventory,
-      tables: prev.tables.map((t) =>
-        t.id === selectedTableId
-          ? {
-              ...t,
-              status: 'awaiting-payment',
-              firedToKdsOrderCode: orderCode,
-            }
-          : t
-      ),
-    }));
+    commitBranchMutation(
+      (prev) => ({
+        ...prev,
+        orderSeq: nextSeq,
+        kdsTickets: [kdsTicket, ...prev.kdsTickets],
+        inventory: updatedInventory,
+        tables: prev.tables.map((t) =>
+          t.id === selectedTableId
+            ? {
+                ...t,
+                status: 'awaiting-payment',
+                firedToKdsOrderCode: orderCode,
+              }
+            : t
+        ),
+      }),
+      {
+        reason: 'ORDER_FIRED',
+        summary: {
+          orderCode,
+          tableCode: table.code,
+          tableLabel: table.label,
+          itemCount: table.lines.reduce((sum, l) => sum + l.quantity, 0),
+        },
+      }
+    );
 
     showToast(
       'amber',
@@ -394,7 +550,7 @@ export function usePulseStore() {
     );
 
     return orderCode;
-  }, [activeBranchId, branchStates, language, selectedTableId, showToast, updateBranchState]);
+  }, [activeBranchId, language, selectedTableId, showToast, commitBranchMutation]);
 
   const settleActiveOrder = useCallback(
     (
@@ -402,7 +558,7 @@ export function usePulseStore() {
       amountTenderedVnd: number,
       customOrderMemo?: string
     ): PaidOrderRecord | null => {
-      const state = branchStates[activeBranchId];
+      const state = branchStatesRef.current[activeBranchId];
       const table = state.tables.find((t) => t.id === selectedTableId);
       if (!table || table.lines.length === 0) return null;
 
@@ -473,26 +629,36 @@ export function usePulseStore() {
         orderMemo,
       };
 
-      updateBranchState((prev) => ({
-        ...prev,
-        orderSeq: nextSeq,
-        kdsTickets: nextKdsTickets,
-        inventory: nextInventory,
-        paidOrders: [paidRecord, ...prev.paidOrders],
-        tables: prev.tables.map((t) =>
-          t.id === selectedTableId
-            ? {
-                ...t,
-                lines: [],
-                promoCode: '',
-                status: 'available',
-                seatedAtMs: null,
-                guestCount: 0,
-                firedToKdsOrderCode: null,
-              }
-            : t
-        ),
-      }));
+      commitBranchMutation(
+        (prev) => ({
+          ...prev,
+          orderSeq: nextSeq,
+          kdsTickets: nextKdsTickets,
+          inventory: nextInventory,
+          paidOrders: [paidRecord, ...prev.paidOrders],
+          tables: prev.tables.map((t) =>
+            t.id === selectedTableId
+              ? {
+                  ...t,
+                  lines: [],
+                  promoCode: '',
+                  status: 'available',
+                  seatedAtMs: null,
+                  guestCount: 0,
+                  firedToKdsOrderCode: null,
+                }
+              : t
+          ),
+        }),
+        {
+          reason: 'ORDER_SETTLED',
+          summary: {
+            orderCode,
+            tableCode: table.code,
+            tableLabel: table.label,
+          },
+        }
+      );
 
       showToast(
         'emerald',
@@ -508,64 +674,82 @@ export function usePulseStore() {
     },
     [
       activeBranchId,
-      branchStates,
       currentBranch.cashierName,
       currentBranch.shortCode,
       language,
       selectedTableId,
       showToast,
-      updateBranchState,
+      commitBranchMutation,
     ]
   );
 
   const advanceKdsStatus = useCallback(
     (ticketId: string, nextStatus: KdsStatus) => {
       const stamp = Date.now();
-      updateBranchState((prev) => {
-        const target = prev.kdsTickets.find((t) => t.id === ticketId);
-        const updatedTickets = prev.kdsTickets.map((ticket) =>
-          ticket.id === ticketId ? transitionKdsTicket(ticket, nextStatus, stamp) : ticket
-        );
+      const targetBefore = branchStatesRef.current[activeBranchId].kdsTickets.find(
+        (t) => t.id === ticketId
+      );
 
-        let updatedPaidOrders = prev.paidOrders;
-        if (target && nextStatus === 'ready') {
-          const bumpSeconds = Math.max(15, Math.floor((stamp - target.createdAtMs) / 1000));
-          updatedPaidOrders = prev.paidOrders.map((order) =>
-            order.orderCode === target.orderCode
-              ? {
-                  ...order,
-                  prepDurationSeconds: bumpSeconds,
-                  slaMet: bumpSeconds <= SLA_CRITICAL_SECONDS,
-                }
-              : order
+      commitBranchMutation(
+        (prev) => {
+          const target = prev.kdsTickets.find((t) => t.id === ticketId);
+          const updatedTickets = prev.kdsTickets.map((ticket) =>
+            ticket.id === ticketId ? transitionKdsTicket(ticket, nextStatus, stamp) : ticket
           );
-        }
 
-        return {
-          ...prev,
-          kdsTickets: updatedTickets,
-          paidOrders: updatedPaidOrders,
-        };
-      });
+          let updatedPaidOrders = prev.paidOrders;
+          if (target && nextStatus === 'ready') {
+            const bumpSeconds = Math.max(15, Math.floor((stamp - target.createdAtMs) / 1000));
+            updatedPaidOrders = prev.paidOrders.map((order) =>
+              order.orderCode === target.orderCode
+                ? {
+                    ...order,
+                    prepDurationSeconds: bumpSeconds,
+                    slaMet: bumpSeconds <= SLA_CRITICAL_SECONDS,
+                  }
+                : order
+            );
+          }
+
+          return {
+            ...prev,
+            kdsTickets: updatedTickets,
+            paidOrders: updatedPaidOrders,
+          };
+        },
+        {
+          reason: nextStatus === 'ready' ? 'KDS_READY' : 'KDS_UPDATED',
+          summary: targetBefore
+            ? {
+                orderCode: targetBefore.orderCode,
+                tableLabel: targetBefore.tableLabel,
+                kdsStatus: nextStatus,
+              }
+            : undefined,
+        }
+      );
     },
-    [updateBranchState]
+    [activeBranchId, commitBranchMutation]
   );
 
   const toggleKdsTicketItem = useCallback(
     (ticketId: string, lineId: string) => {
-      updateBranchState((prev) => ({
-        ...prev,
-        kdsTickets: prev.kdsTickets.map((ticket) =>
-          ticket.id === ticketId ? toggleKdsItemComplete(ticket, lineId) : ticket
-        ),
-      }));
+      commitBranchMutation(
+        (prev) => ({
+          ...prev,
+          kdsTickets: prev.kdsTickets.map((ticket) =>
+            ticket.id === ticketId ? toggleKdsItemComplete(ticket, lineId) : ticket
+          ),
+        }),
+        { reason: 'KDS_UPDATED' }
+      );
     },
-    [updateBranchState]
+    [commitBranchMutation]
   );
 
   const simulateIncomingDelivery = useCallback(() => {
     const stamp = Date.now();
-    const state = branchStates[activeBranchId];
+    const state = branchStatesRef.current[activeBranchId];
     const nextSeq = state.orderSeq + 1;
     const orderCode = formatOrderCode(nextSeq);
     const grabRef = 900 + (nextSeq % 95);
@@ -579,11 +763,12 @@ export function usePulseStore() {
       createOrderLine(MENU_MAP['item-croissant'], 1, [], 'Làm nóng'),
     ];
 
+    const tableLabel = { vi: `GrabFood #GF-${grabRef}`, en: `GrabFood #GF-${grabRef}` };
     const newTicket = createKdsTicketFromOrder({
       orderCode,
       branchId: activeBranchId,
       tableId: 'DELIVERY',
-      tableLabel: { vi: `GrabFood #GF-${grabRef}`, en: `GrabFood #GF-${grabRef}` },
+      tableLabel,
       channel: 'delivery',
       source: 'delivery',
       lines,
@@ -594,12 +779,21 @@ export function usePulseStore() {
 
     const { updatedInventory } = deductInventoryForOrder(state.inventory, lines, MENU_MAP);
 
-    updateBranchState((prev) => ({
-      ...prev,
-      orderSeq: nextSeq,
-      kdsTickets: [newTicket, ...prev.kdsTickets],
-      inventory: updatedInventory,
-    }));
+    commitBranchMutation(
+      (prev) => ({
+        ...prev,
+        orderSeq: nextSeq,
+        kdsTickets: [newTicket, ...prev.kdsTickets],
+        inventory: updatedInventory,
+      }),
+      {
+        reason: 'DELIVERY_ORDER',
+        summary: {
+          orderCode,
+          tableLabel,
+        },
+      }
+    );
 
     showToast(
       'sky',
@@ -610,20 +804,14 @@ export function usePulseStore() {
         ? 'Đã thêm vào hàng đợi Bếp KDS & trừ kho nguyên liệu'
         : 'Added to KDS queue & BOM ingredients deducted'
     );
-  }, [activeBranchId, branchStates, language, showToast, updateBranchState]);
+  }, [activeBranchId, language, showToast, commitBranchMutation]);
 
-  /**
-   * Processes a Guest Mobile Table QR Self-Order:
-   * - Pushes a real-time ticket directly into Workspace 2 (KDS New Queue)
-   * - Deducts BOM recipe ingredients from Inventory
-   * - Attaches lines to the Table POS ticket (or records immediate VietQR settlement if pre-paid)
-   */
   const submitTableQrOrder = useCallback(
     (input: TableQrOrderInput): TableQrOrderResult | null => {
       const validItems = input.items.filter((entry) => entry.quantity > 0);
       if (validItems.length === 0) return null;
 
-      const state = branchStates[activeBranchId];
+      const state = branchStatesRef.current[activeBranchId];
       const table = state.tables.find((t) => t.id === input.tableId);
       if (!table) return null;
 
@@ -685,32 +873,43 @@ export function usePulseStore() {
           }
         : null;
 
-      updateBranchState((prev) => ({
-        ...prev,
-        orderSeq: nextSeq,
-        kdsTickets: [kdsTicket, ...prev.kdsTickets],
-        inventory: deduction.updatedInventory,
-        paidOrders: paidRecord ? [paidRecord, ...prev.paidOrders] : prev.paidOrders,
-        tables: prev.tables.map((t) => {
-          if (t.id !== table.id) return t;
-          if (input.prepaidVietQr) {
+      commitBranchMutation(
+        (prev) => ({
+          ...prev,
+          orderSeq: nextSeq,
+          kdsTickets: [kdsTicket, ...prev.kdsTickets],
+          inventory: deduction.updatedInventory,
+          paidOrders: paidRecord ? [paidRecord, ...prev.paidOrders] : prev.paidOrders,
+          tables: prev.tables.map((t) => {
+            if (t.id !== table.id) return t;
+            if (input.prepaidVietQr) {
+              return {
+                ...t,
+                status: t.status === 'available' ? 'serving' : t.status,
+                seatedAtMs: t.seatedAtMs ?? stamp,
+                guestCount: t.guestCount > 0 ? t.guestCount : Math.min(2, Math.max(1, t.seats)),
+              };
+            }
             return {
               ...t,
-              status: t.status === 'available' ? 'serving' : t.status,
+              lines: [...t.lines, ...newLines],
+              status: 'awaiting-payment',
               seatedAtMs: t.seatedAtMs ?? stamp,
               guestCount: t.guestCount > 0 ? t.guestCount : Math.min(2, Math.max(1, t.seats)),
+              firedToKdsOrderCode: orderCode,
             };
-          }
-          return {
-            ...t,
-            lines: [...t.lines, ...newLines],
-            status: 'awaiting-payment',
-            seatedAtMs: t.seatedAtMs ?? stamp,
-            guestCount: t.guestCount > 0 ? t.guestCount : Math.min(2, Math.max(1, t.seats)),
-            firedToKdsOrderCode: orderCode,
-          };
+          }),
         }),
-      }));
+        {
+          reason: 'TABLE_QR_ORDER',
+          summary: {
+            orderCode,
+            tableCode: table.code,
+            tableLabel: table.label,
+            itemCount: pricing.itemCount,
+          },
+        }
+      );
 
       showToast(
         'emerald',
@@ -730,15 +929,115 @@ export function usePulseStore() {
         lowStockTriggered: deduction.lowStockAlerts.length,
       };
     },
-    [activeBranchId, branchStates, currentBranch.shortCode, language, showToast, updateBranchState]
+    [activeBranchId, currentBranch.shortCode, language, showToast, commitBranchMutation]
+  );
+
+  // Interactive Floorplan Table Designer mutations
+  const addTableToFloorplan = useCallback(
+    (draft: NewTableDraft): FloorplanMutationResult => {
+      const state = branchStatesRef.current[activeBranchId];
+      const result = addFloorplanTable(state.tables, draft);
+      if (!result.ok) return result;
+
+      commitBranchMutation(
+        (prev) => ({
+          ...prev,
+          tables: result.tables,
+        }),
+        {
+          reason: 'FLOORPLAN_UPDATED',
+          summary: result.affectedTable
+            ? {
+                tableCode: result.affectedTable.code,
+                tableLabel: result.affectedTable.label,
+              }
+            : undefined,
+        }
+      );
+
+      const dict = I18N[language];
+      showToast(
+        'emerald',
+        `${dict.floorplanDesigner.addedToast}${result.affectedTable ? ` · ${result.affectedTable.code}` : ''}`
+      );
+      return result;
+    },
+    [activeBranchId, commitBranchMutation, language, showToast]
+  );
+
+  const updateTableInFloorplan = useCallback(
+    (tableId: string, patch: TableUpdatePatch): FloorplanMutationResult => {
+      const state = branchStatesRef.current[activeBranchId];
+      const result = updateFloorplanTable(state.tables, tableId, patch);
+      if (!result.ok) return result;
+
+      commitBranchMutation(
+        (prev) => ({
+          ...prev,
+          tables: result.tables,
+        }),
+        { reason: 'FLOORPLAN_UPDATED' }
+      );
+      return result;
+    },
+    [activeBranchId, commitBranchMutation]
+  );
+
+  const reorderTableInFloorplan = useCallback(
+    (tableId: string, direction: 'up' | 'down'): FloorplanMutationResult => {
+      const state = branchStatesRef.current[activeBranchId];
+      const result = reorderFloorplanTable(state.tables, tableId, direction);
+      if (!result.ok) return result;
+
+      commitBranchMutation(
+        (prev) => ({
+          ...prev,
+          tables: result.tables,
+        }),
+        { reason: 'FLOORPLAN_UPDATED' }
+      );
+      return result;
+    },
+    [activeBranchId, commitBranchMutation]
+  );
+
+  const removeTableFromFloorplan = useCallback(
+    (tableId: string): FloorplanMutationResult => {
+      const state = branchStatesRef.current[activeBranchId];
+      const result = removeFloorplanTable(state.tables, tableId);
+      if (!result.ok) return result;
+
+      commitBranchMutation(
+        (prev) => ({
+          ...prev,
+          tables: result.tables,
+        }),
+        { reason: 'FLOORPLAN_UPDATED' }
+      );
+
+      if (selectedTableId === tableId && result.tables.length > 0) {
+        setSelectedTableId(result.tables[0].id);
+      }
+
+      const dict = I18N[language];
+      showToast(
+        'sky',
+        `${dict.floorplanDesigner.removedToast}${result.affectedTable ? ` · ${result.affectedTable.code}` : ''}`
+      );
+      return result;
+    },
+    [activeBranchId, commitBranchMutation, language, selectedTableId, showToast]
   );
 
   const restockIngredient = useCallback(
     (ingredientId: string) => {
-      updateBranchState((prev) => ({
-        ...prev,
-        inventory: restockInventoryItem(prev.inventory, ingredientId),
-      }));
+      commitBranchMutation(
+        (prev) => ({
+          ...prev,
+          inventory: restockInventoryItem(prev.inventory, ingredientId),
+        }),
+        { reason: 'INVENTORY_UPDATED' }
+      );
 
       showToast(
         'emerald',
@@ -748,14 +1047,17 @@ export function usePulseStore() {
           : 'Branch stock balance updated & persisted to ledger'
       );
     },
-    [language, showToast, updateBranchState]
+    [language, showToast, commitBranchMutation]
   );
 
   const restockAllLowStock = useCallback(() => {
-    updateBranchState((prev) => ({
-      ...prev,
-      inventory: restockAllLowStockItems(prev.inventory),
-    }));
+    commitBranchMutation(
+      (prev) => ({
+        ...prev,
+        inventory: restockAllLowStockItems(prev.inventory),
+      }),
+      { reason: 'INVENTORY_UPDATED' }
+    );
 
     showToast(
       'emerald',
@@ -764,13 +1066,21 @@ export function usePulseStore() {
         ? 'Tất cả nguyên liệu đã phục hồi trạng thái Ổn Định'
         : 'All branch ingredients restored to healthy threshold'
     );
-  }, [language, showToast, updateBranchState]);
+  }, [language, showToast, commitBranchMutation]);
 
   const resetShiftDemo = useCallback(() => {
     const freshNow = Date.now();
+    const fresh = createFreshBranches(freshNow);
     clearPersistedShiftLedger();
-    setBranchStates(createFreshBranches(freshNow));
+    branchStatesRef.current = fresh;
+    setBranchStates(fresh);
     setSelectedTableId('T01');
+    syncBusRef.current?.publishStateSync({
+      branchId: activeBranchId,
+      branchState: fresh[activeBranchId],
+      allBranchStates: fresh,
+      reason: 'SHIFT_RESET',
+    });
     showToast(
       'sky',
       language === 'vi' ? 'Đã đặt lại ca làm việc mẫu' : 'Shift demo state reset',
@@ -778,12 +1088,14 @@ export function usePulseStore() {
         ? 'Sổ cái IndexedDB & localStorage đã khởi tạo lại dữ liệu gốc'
         : 'IndexedDB & localStorage ledger restored to clean shift baseline'
     );
-  }, [language, showToast]);
+  }, [activeBranchId, language, showToast]);
 
   return {
     nowMs,
     lastSavedAtMs,
     storageHydratedFromIdb,
+    connectedTabs,
+    lastSyncLatencyMs,
     language,
     setLanguage,
     currency,
@@ -818,6 +1130,10 @@ export function usePulseStore() {
     toggleKdsTicketItem,
     simulateIncomingDelivery,
     submitTableQrOrder,
+    addTableToFloorplan,
+    updateTableInFloorplan,
+    reorderTableInFloorplan,
+    removeTableFromFloorplan,
     restockIngredient,
     restockAllLowStock,
     resetShiftDemo,

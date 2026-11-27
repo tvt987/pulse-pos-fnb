@@ -1,18 +1,52 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { CheckCircle2, Info, X } from 'lucide-react';
 import type { MenuItem, PaidOrderRecord, PaymentMethod } from './types/pos';
 import { I18N } from './data/i18n';
 import { usePulseStore } from './state/usePulseStore';
 import { TopBar } from './components/TopBar';
 import { PosWorkspace } from './components/PosWorkspace';
-import { KdsWorkspace } from './components/KdsWorkspace';
-import { AnalyticsWorkspace } from './components/AnalyticsWorkspace';
 import { CommandPalette } from './components/CommandPalette';
 import { ModifierModal } from './components/ModifierModal';
 import { SplitBillModal } from './components/SplitBillModal';
-import { PaymentModal } from './components/PaymentModal';
-import { ThermalReceiptModal } from './components/ThermalReceiptModal';
-import { TableQrSimulatorModal } from './components/TableQrSimulatorModal';
+
+// Code-split heavy workspaces and modals into dedicated async chunks
+const KdsWorkspace = lazy(() =>
+  import('./components/KdsWorkspace').then((m) => ({ default: m.KdsWorkspace }))
+);
+const AnalyticsWorkspace = lazy(() =>
+  import('./components/AnalyticsWorkspace').then((m) => ({
+    default: m.AnalyticsWorkspace,
+  }))
+);
+const PaymentModal = lazy(() =>
+  import('./components/PaymentModal').then((m) => ({ default: m.PaymentModal }))
+);
+const FloorplanDesignerModal = lazy(() =>
+  import('./components/FloorplanDesignerModal').then((m) => ({
+    default: m.FloorplanDesignerModal,
+  }))
+);
+const ThermalReceiptModal = lazy(() =>
+  import('./components/ThermalReceiptModal').then((m) => ({
+    default: m.ThermalReceiptModal,
+  }))
+);
+const TableQrSimulatorModal = lazy(() =>
+  import('./components/TableQrSimulatorModal').then((m) => ({
+    default: m.TableQrSimulatorModal,
+  }))
+);
+
+function WorkspaceSkeleton() {
+  return (
+    <div
+      className="pulse-panel flex min-h-[360px] items-center justify-center rounded-2xl p-8 text-xs font-bold"
+      style={{ color: 'var(--text-muted)' }}
+    >
+      Loading workspace module...
+    </div>
+  );
+}
 
 export default function App() {
   const store = usePulseStore();
@@ -20,6 +54,7 @@ export default function App() {
 
   const [cmdOpen, setCmdOpen] = useState(false);
   const [tableQrOpen, setTableQrOpen] = useState(false);
+  const [floorplanOpen, setFloorplanOpen] = useState(false);
   const [modifierItem, setModifierItem] = useState<MenuItem | null>(null);
   const [splitOpen, setSplitOpen] = useState(false);
   const [paymentState, setPaymentState] = useState<{
@@ -58,6 +93,13 @@ export default function App() {
     }
   };
 
+  const handleOpenPairedKdsTab = () => {
+    const targetWorkspace = store.activeWorkspace === 'kds' ? 'pos' : 'kds';
+    const url = new URL(window.location.href);
+    url.searchParams.set('workspace', targetWorkspace);
+    window.open(url.toString(), '_blank', 'noopener');
+  };
+
   return (
     <div className="flex min-h-screen flex-col">
       <TopBar
@@ -75,9 +117,12 @@ export default function App() {
         activeTableCount={store.activeTableCount}
         kdsActiveCount={store.kdsTelemetry.activeCount}
         lowStockCount={store.lowStockAlerts.length}
+        connectedTabs={store.connectedTabs}
+        lastSyncLatencyMs={store.lastSyncLatencyMs}
         nowMs={store.nowMs}
         onOpenCommandPalette={() => setCmdOpen(true)}
         onOpenTableQr={() => setTableQrOpen(true)}
+        onOpenPairedKdsTab={handleOpenPairedKdsTab}
       />
 
       {/* Main Sunlit Roastery Workspace Container */}
@@ -99,6 +144,7 @@ export default function App() {
             onToggleVat={store.toggleActiveVat}
             onOpenSplitBill={() => setSplitOpen(true)}
             onOpenTableQr={() => setTableQrOpen(true)}
+            onOpenFloorplanDesigner={() => setFloorplanOpen(true)}
             onFireKdsOnly={() => {
               store.fireActiveTableToKds();
             }}
@@ -107,35 +153,39 @@ export default function App() {
         )}
 
         {store.activeWorkspace === 'kds' && (
-          <KdsWorkspace
-            dict={dict}
-            language={store.language}
-            tickets={store.currentState.kdsTickets}
-            telemetry={store.kdsTelemetry}
-            nowMs={store.nowMs}
-            onAdvanceTicket={store.advanceKdsStatus}
-            onToggleItem={store.toggleKdsTicketItem}
-            onSimulateDelivery={store.simulateIncomingDelivery}
-            onOpenTableQr={() => setTableQrOpen(true)}
-          />
+          <Suspense fallback={<WorkspaceSkeleton />}>
+            <KdsWorkspace
+              dict={dict}
+              language={store.language}
+              tickets={store.currentState.kdsTickets}
+              telemetry={store.kdsTelemetry}
+              nowMs={store.nowMs}
+              onAdvanceTicket={store.advanceKdsStatus}
+              onToggleItem={store.toggleKdsTicketItem}
+              onSimulateDelivery={store.simulateIncomingDelivery}
+              onOpenTableQr={() => setTableQrOpen(true)}
+            />
+          </Suspense>
         )}
 
         {store.activeWorkspace === 'analytics' && (
-          <AnalyticsWorkspace
-            dict={dict}
-            language={store.language}
-            currency={store.currency}
-            branch={store.currentBranch}
-            analytics={store.analytics}
-            inventory={store.currentState.inventory}
-            purchaseOrder={store.purchaseOrder}
-            paidOrders={store.currentState.paidOrders}
-            lastSavedAtMs={store.lastSavedAtMs}
-            onRestock={store.restockIngredient}
-            onRestockAllLow={store.restockAllLowStock}
-            onResetShift={store.resetShiftDemo}
-            onInspectReceipt={(order) => setReceiptOrder(order)}
-          />
+          <Suspense fallback={<WorkspaceSkeleton />}>
+            <AnalyticsWorkspace
+              dict={dict}
+              language={store.language}
+              currency={store.currency}
+              branch={store.currentBranch}
+              analytics={store.analytics}
+              inventory={store.currentState.inventory}
+              purchaseOrder={store.purchaseOrder}
+              paidOrders={store.currentState.paidOrders}
+              lastSavedAtMs={store.lastSavedAtMs}
+              onRestock={store.restockIngredient}
+              onRestockAllLow={store.restockAllLowStock}
+              onResetShift={store.resetShiftDemo}
+              onInspectReceipt={(order) => setReceiptOrder(order)}
+            />
+          </Suspense>
         )}
       </main>
 
@@ -172,7 +222,7 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Modals */}
+      {/* Lightweight Always-Ready Modals */}
       <CommandPalette
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
@@ -183,19 +233,6 @@ export default function App() {
         onQuickAddItem={(item) => store.addItemToTable(item, 1)}
         onSelectTable={store.setSelectedTableId}
         onSelectWorkspace={store.setActiveWorkspace}
-      />
-
-      <TableQrSimulatorModal
-        open={tableQrOpen}
-        onClose={() => setTableQrOpen(false)}
-        branch={store.currentBranch}
-        tables={store.currentState.tables}
-        initialTableId={store.selectedTable.id}
-        dict={dict}
-        language={store.language}
-        currency={store.currency}
-        onSubmitOrder={store.submitTableQrOrder}
-        onJumpToKds={() => store.setActiveWorkspace('kds')}
       />
 
       <ModifierModal
@@ -221,33 +258,76 @@ export default function App() {
         currency={store.currency}
       />
 
-      <PaymentModal
-        open={paymentState.open}
-        onClose={() => setPaymentState({ open: false, orderCode: '' })}
-        orderCode={paymentState.orderCode}
-        tableCode={store.selectedTable.code}
-        tableLabel={store.selectedTable.label[store.language]}
-        grandTotalVnd={store.selectedTablePricing.grandTotalVnd}
-        branch={store.currentBranch}
-        dict={dict}
-        language={store.language}
-        currency={store.currency}
-        onConfirmPayment={handleConfirmPayment}
-      />
+      {/* Code-Split Lazy Modals (loaded strictly on demand) */}
+      {floorplanOpen && (
+        <Suspense fallback={null}>
+          <FloorplanDesignerModal
+            open={floorplanOpen}
+            onClose={() => setFloorplanOpen(false)}
+            tables={store.currentState.tables}
+            dict={dict}
+            language={store.language}
+            onAddTable={store.addTableToFloorplan}
+            onUpdateTable={store.updateTableInFloorplan}
+            onReorderTable={store.reorderTableInFloorplan}
+            onRemoveTable={store.removeTableFromFloorplan}
+          />
+        </Suspense>
+      )}
 
-      <ThermalReceiptModal
-        order={receiptOrder}
-        branch={store.currentBranch}
-        dict={dict}
-        language={store.language}
-        currency={store.currency}
-        onClose={() => setReceiptOrder(null)}
-      />
+      {tableQrOpen && (
+        <Suspense fallback={null}>
+          <TableQrSimulatorModal
+            open={tableQrOpen}
+            onClose={() => setTableQrOpen(false)}
+            branch={store.currentBranch}
+            tables={store.currentState.tables}
+            initialTableId={store.selectedTable.id}
+            dict={dict}
+            language={store.language}
+            currency={store.currency}
+            onSubmitOrder={store.submitTableQrOrder}
+            onJumpToKds={() => store.setActiveWorkspace('kds')}
+          />
+        </Suspense>
+      )}
+
+      {paymentState.open && (
+        <Suspense fallback={null}>
+          <PaymentModal
+            open={paymentState.open}
+            onClose={() => setPaymentState({ open: false, orderCode: '' })}
+            orderCode={paymentState.orderCode}
+            tableCode={store.selectedTable.code}
+            tableLabel={store.selectedTable.label[store.language]}
+            grandTotalVnd={store.selectedTablePricing.grandTotalVnd}
+            branch={store.currentBranch}
+            dict={dict}
+            language={store.language}
+            currency={store.currency}
+            onConfirmPayment={handleConfirmPayment}
+          />
+        </Suspense>
+      )}
+
+      {receiptOrder && (
+        <Suspense fallback={null}>
+          <ThermalReceiptModal
+            order={receiptOrder}
+            branch={store.currentBranch}
+            dict={dict}
+            language={store.language}
+            currency={store.currency}
+            onClose={() => setReceiptOrder(null)}
+          />
+        </Suspense>
+      )}
 
       {/* Toast Notification */}
       {store.toast && (
         <div
           role="status"
+          data-testid="live-toast"
           className="fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-2.5 rounded-2xl border-2 px-4 py-3"
           style={{
             backgroundColor: 'var(--bg-surface)',
