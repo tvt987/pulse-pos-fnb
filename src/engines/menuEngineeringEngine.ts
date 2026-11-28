@@ -481,7 +481,7 @@ export function exportMenuEngineeringCsv(
   ]);
 
   const lines = [
-    `# PulsePOS v4.0 Menu Engineering BCG Matrix (${report.branchId})`,
+    `# PulsePOS v5.0 Menu Engineering BCG Matrix (${report.branchId})`,
     `# Bean/Oat Inflation: ${report.supplierInflationPercent}% | Repricing Applied: ${report.dynamicRepricingApplied} | Portfolio Gross Margin: ${report.portfolioGrossMarginPercent}%`,
     header.join(','),
     ...rows.map((r) => r.join(',')),

@@ -167,14 +167,14 @@ export function TopBar({
                     PulsePOS
                   </span>
                   <span
-                    className="hidden rounded-full px-2 py-0.5 font-mono-num text-[9.5px] font-bold tracking-wider uppercase sm:inline-block"
+                    className="hidden shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 font-mono-num text-[9.5px] font-bold tracking-wider uppercase sm:inline-block"
                     style={{
                       backgroundColor: 'rgba(250, 246, 240, 0.12)',
                       color: '#F3D5C5',
                       border: '1px solid rgba(250, 246, 240, 0.16)',
                     }}
                   >
-                    Roastery POS
+                    v5.0
                   </span>
                 </div>
                 <div
@@ -297,13 +297,13 @@ export function TopBar({
           </nav>
 
           {/* Right Utilities: Live Sync, Table QR, Cmd+K, Currency, Lang, Theme */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-nowrap items-center gap-1 sm:gap-1.5">
             {/* Multi-Tab BroadcastChannel Live Sync Pill */}
             <button
               type="button"
               onClick={onOpenPairedKdsTab}
               data-testid="live-sync-pill"
-              className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors hover:opacity-95"
+              className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-1 text-[10.5px] font-bold transition-colors hover:opacity-95 sm:px-2.5 sm:text-[11px]"
               style={{
                 backgroundColor:
                   connectedTabs > 1
@@ -342,7 +342,7 @@ export function TopBar({
               type="button"
               onClick={onOpenTableQr}
               data-testid="open-table-qr-btn"
-              className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors hover:opacity-95"
+              className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-1.5 text-xs font-bold transition-colors hover:opacity-95 sm:px-2.5"
               style={{
                 backgroundColor: '#2D6A4F',
                 borderColor: 'rgba(167, 227, 193, 0.35)',
@@ -415,7 +415,7 @@ export function TopBar({
               type="button"
               data-testid="theme-toggle"
               onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border transition-colors hover:opacity-90"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-colors hover:opacity-90"
               style={{
                 backgroundColor: 'var(--bg-header-elevated)',
                 borderColor: 'var(--bg-header-border)',

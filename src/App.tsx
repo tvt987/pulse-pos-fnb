@@ -4,9 +4,18 @@ import type { MenuItem, PaidOrderRecord, PaymentMethod } from './types/pos';
 import { I18N } from './data/i18n';
 import { usePulseStore } from './state/usePulseStore';
 import { TopBar } from './components/TopBar';
-import { PosWorkspace } from './components/PosWorkspace';
 
-// Code-split heavy workspaces, v4.0 executive labs, and modals into dedicated async chunks
+// Code-split 60fps Three.js 3D Roastery Twin, workspaces, labs, and modals into dedicated async chunks
+const RoasteryFloor3DStage = lazy(() =>
+  import('./components/RoasteryFloor3DStage').then((m) => ({
+    default: m.RoasteryFloor3DStage,
+  }))
+);
+const PosWorkspace = lazy(() =>
+  import('./components/PosWorkspace').then((m) => ({
+    default: m.PosWorkspace,
+  }))
+);
 const KdsWorkspace = lazy(() =>
   import('./components/KdsWorkspace').then((m) => ({ default: m.KdsWorkspace }))
 );
@@ -52,6 +61,20 @@ const TableQrSimulatorModal = lazy(() =>
     default: m.TableQrSimulatorModal,
   }))
 );
+
+function RoasteryStageSkeleton() {
+  return (
+    <div
+      className="pulse-panel flex min-h-[520px] items-center justify-center rounded-2xl p-8 font-mono-num text-xs font-bold"
+      style={{
+        backgroundColor: 'var(--bg-elevated)',
+        color: 'var(--text-muted)',
+      }}
+    >
+      Initializing 60fps Sunlit 3D Specialty Roastery Twin...
+    </div>
+  );
+}
 
 function WorkspaceSkeleton() {
   return (
@@ -142,30 +165,53 @@ export default function App() {
       />
 
       {/* Main Sunlit Roastery Workspace Container */}
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-5 sm:px-5">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-4 sm:px-5">
         {store.activeWorkspace === 'pos' && (
-          <PosWorkspace
-            dict={dict}
-            language={store.language}
-            currency={store.currency}
-            tables={store.currentState.tables}
-            selectedTable={store.selectedTable}
-            pricing={store.selectedTablePricing}
-            onSelectTable={store.setSelectedTableId}
-            onQuickAdd={(item) => store.addItemToTable(item, 1)}
-            onOpenModifierModal={(item) => setModifierItem(item)}
-            onChangeQuantity={store.changeLineQuantity}
-            onClearTicket={store.clearActiveTicket}
-            onApplyPromo={store.setActivePromoCode}
-            onToggleVat={store.toggleActiveVat}
-            onOpenSplitBill={() => setSplitOpen(true)}
-            onOpenTableQr={() => setTableQrOpen(true)}
-            onOpenFloorplanDesigner={() => setFloorplanOpen(true)}
-            onFireKdsOnly={() => {
-              store.fireActiveTableToKds();
-            }}
-            onFireAndPay={handleFireAndPay}
-          />
+          <div className="space-y-5">
+            <Suspense fallback={<RoasteryStageSkeleton />}>
+              <RoasteryFloor3DStage
+                language={store.language}
+                currency={store.currency}
+                theme={store.theme}
+                tables={store.currentState.tables}
+                kdsTickets={store.currentState.kdsTickets}
+                inventory={store.currentState.inventory}
+                selectedTableId={store.selectedTable.id}
+                nowMs={store.nowMs}
+                connectedTabs={store.connectedTabs}
+                onSelectTable={store.setSelectedTableId}
+                onFireQuickOrder={store.fireQuickOrderFromRoastery}
+                onTriggerRushBurst={store.triggerRushHourOrderBurst}
+                onBumpNextKds={store.bumpNextKdsPassTicket}
+                onRestockPastry={() => store.restockIngredient('ing-croissant')}
+              />
+            </Suspense>
+
+            <Suspense fallback={<WorkspaceSkeleton />}>
+              <PosWorkspace
+                dict={dict}
+                language={store.language}
+                currency={store.currency}
+                tables={store.currentState.tables}
+                selectedTable={store.selectedTable}
+                pricing={store.selectedTablePricing}
+                onSelectTable={store.setSelectedTableId}
+                onQuickAdd={(item) => store.addItemToTable(item, 1)}
+                onOpenModifierModal={(item) => setModifierItem(item)}
+                onChangeQuantity={store.changeLineQuantity}
+                onClearTicket={store.clearActiveTicket}
+                onApplyPromo={store.setActivePromoCode}
+                onToggleVat={store.toggleActiveVat}
+                onOpenSplitBill={() => setSplitOpen(true)}
+                onOpenTableQr={() => setTableQrOpen(true)}
+                onOpenFloorplanDesigner={() => setFloorplanOpen(true)}
+                onFireKdsOnly={() => {
+                  store.fireActiveTableToKds();
+                }}
+                onFireAndPay={handleFireAndPay}
+              />
+            </Suspense>
+          </div>
         )}
 
         {store.activeWorkspace === 'kds' && (
@@ -384,9 +430,11 @@ export default function App() {
             borderColor:
               store.toast.tone === 'emerald'
                 ? 'var(--accent-emerald)'
-                : store.toast.tone === 'sky'
-                  ? 'var(--accent-sky)'
-                  : 'var(--accent-amber)',
+                : store.toast.tone === 'rose'
+                  ? 'var(--accent-rose)'
+                  : store.toast.tone === 'sky'
+                    ? 'var(--accent-sky)'
+                    : 'var(--accent-amber)',
           }}
         >
           {store.toast.tone === 'emerald' ? (
@@ -399,9 +447,11 @@ export default function App() {
               className="mt-0.5 h-4 w-4 shrink-0"
               style={{
                 color:
-                  store.toast.tone === 'sky'
-                    ? 'var(--accent-sky)'
-                    : 'var(--accent-amber)',
+                  store.toast.tone === 'rose'
+                    ? 'var(--accent-rose)'
+                    : store.toast.tone === 'sky'
+                      ? 'var(--accent-sky)'
+                      : 'var(--accent-amber)',
               }}
             />
           )}

@@ -6,11 +6,14 @@ export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
   build: {
-    chunkSizeWarningLimit: 500,
+    chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            if (id.includes('three')) {
+              return 'three';
+            }
             if (id.includes('lucide-react')) {
               return 'icons-vendor';
             }
@@ -25,6 +28,9 @@ export default defineConfig({
             ) {
               return 'react-vendor';
             }
+          }
+          if (id.includes('/src/data/') || id.includes('\\src\\data\\')) {
+            return 'catalog-data';
           }
         },
       },

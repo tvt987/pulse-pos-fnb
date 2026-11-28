@@ -1076,6 +1076,267 @@ export function usePulseStore() {
     );
   }, [language, showToast, commitBranchMutation]);
 
+  const fireQuickOrderFromRoastery = useCallback(
+    (
+      tableId: string,
+      menuItemId: string
+    ):
+      | { ok: true; httpStatus: 200; orderCode: string; item: MenuItem }
+      | { ok: false; httpStatus: 409; blockingIngredientId: string } => {
+      const state = branchStatesRef.current[activeBranchId];
+      const table = state.tables.find((t) => t.id === tableId);
+      const item = MENU_MAP[menuItemId];
+      if (!table || !item) {
+        return { ok: false, httpStatus: 409, blockingIngredientId: 'unknown' };
+      }
+
+      // Atomic stock availability check (mirrors .NET 10 HTTP 409 Conflict lock)
+      const invById = new Map(state.inventory.map((ing) => [ing.id, ing]));
+      for (const req of item.recipe) {
+        const stock = invById.get(req.ingredientId);
+        if (!stock || stock.currentStock < req.amount) {
+          showToast(
+            'rose',
+            `409 OUT OF STOCK · ${item.sku}`,
+            language === 'vi'
+              ? `${stock?.name.vi ?? req.ingredientId} đã hết tồn kho · Chạm Nhập Kho để mở khóa`
+              : `${stock?.name.en ?? req.ingredientId} hit 0 stock · Atomic inventory lock active`
+          );
+          return { ok: false, httpStatus: 409, blockingIngredientId: req.ingredientId };
+        }
+      }
+
+      const stamp = Date.now();
+      const nextSeq = state.orderSeq + 1;
+      const orderCode = formatOrderCode(nextSeq);
+      const line = createOrderLine(
+        item,
+        1,
+        [],
+        '',
+        `r3d-${orderCode}-${item.id}-${stamp.toString(36)}`
+      );
+
+      const kdsTicket = createKdsTicketFromOrder({
+        orderCode,
+        branchId: activeBranchId,
+        tableId: table.id,
+        tableLabel: table.label,
+        channel: table.kind,
+        source: 'pos',
+        lines: [line],
+        nowMs: stamp,
+        isPaid: false,
+        priority: 'normal',
+      });
+
+      const { updatedInventory } = deductInventoryForOrder(state.inventory, [line], MENU_MAP);
+
+      commitBranchMutation(
+        (prev) => ({
+          ...prev,
+          orderSeq: nextSeq,
+          kdsTickets: [kdsTicket, ...prev.kdsTickets],
+          inventory: updatedInventory,
+          tables: prev.tables.map((t) => {
+            if (t.id !== table.id) return t;
+            const existingIdx = t.lines.findIndex(
+              (l) => getLineSignature(l.menuItemId, l.modifiers, l.note) === getLineSignature(item.id, [], '')
+            );
+            const nextLines = [...t.lines];
+            if (existingIdx >= 0) {
+              const updated = updateOrderLineQuantity(
+                nextLines[existingIdx],
+                nextLines[existingIdx].quantity + 1
+              );
+              if (updated) nextLines[existingIdx] = updated;
+            } else {
+              nextLines.push(line);
+            }
+            return {
+              ...t,
+              lines: nextLines,
+              status: 'serving',
+              seatedAtMs: t.seatedAtMs ?? stamp,
+              guestCount: t.guestCount > 0 ? t.guestCount : Math.min(2, Math.max(1, t.seats)),
+              firedToKdsOrderCode: orderCode,
+            };
+          }),
+        }),
+        {
+          reason: 'ORDER_FIRED',
+          summary: {
+            orderCode,
+            tableCode: table.code,
+            tableLabel: table.label,
+            itemCount: 1,
+          },
+        }
+      );
+
+      showToast(
+        'amber',
+        language === 'vi'
+          ? `${table.code} -> Bếp KDS · ${orderCode}`
+          : `${table.code} -> Espresso KDS · ${orderCode}`,
+        language === 'vi'
+          ? `${item.name.vi} · Đồng bộ BroadcastChannel & trừ kho BOM`
+          : `${item.name.en} · BroadcastChannel KDS synced & stock deducted`
+      );
+
+      return { ok: true, httpStatus: 200, orderCode, item };
+    },
+    [activeBranchId, language, showToast, commitBranchMutation]
+  );
+
+  const triggerRushHourOrderBurst = useCallback(
+    (
+      specs: Array<{ tableId: string; menuItemId: string; quantity: number }>
+    ): Array<{ tableId: string; orderCode: string; menuItemId: string }> => {
+      const state = branchStatesRef.current[activeBranchId];
+      const stamp = Date.now();
+      let seqCursor = state.orderSeq;
+      let rollingInventory = state.inventory;
+      const newTickets: BranchState['kdsTickets'] = [];
+      const tableLinesByTableId = new Map<string, { line: ReturnType<typeof createOrderLine>; orderCode: string }>();
+      const fired: Array<{ tableId: string; orderCode: string; menuItemId: string }> = [];
+
+      for (let i = 0; i < specs.length; i++) {
+        const spec = specs[i];
+        const table = state.tables.find((t) => t.id === spec.tableId);
+        const item = MENU_MAP[spec.menuItemId];
+        if (!table || !item) continue;
+
+        // Ensure we don't dip below 0 on limited items during burst
+        const invMap = new Map(rollingInventory.map((ing) => [ing.id, ing]));
+        const hasStock = item.recipe.every((r) => (invMap.get(r.ingredientId)?.currentStock ?? 0) >= r.amount * spec.quantity);
+        const resolvedItem = hasStock ? item : MENU_MAP['item-citrus-coldbrew'];
+
+        seqCursor += 1;
+        const orderCode = formatOrderCode(seqCursor);
+        const line = createOrderLine(
+          resolvedItem,
+          spec.quantity,
+          [],
+          'Rush Hour',
+          `rush-${orderCode}-${resolvedItem.id}-${i}`
+        );
+
+        const ticket = createKdsTicketFromOrder({
+          orderCode,
+          branchId: activeBranchId,
+          tableId: table.id,
+          tableLabel: table.label,
+          channel: table.kind,
+          source: 'pos',
+          lines: [line],
+          nowMs: stamp - i * 18_000,
+          isPaid: false,
+          priority: 'rush',
+        });
+
+        newTickets.push({
+          ...ticket,
+          status: i % 2 === 0 ? 'preparing' : 'queued',
+          startedAtMs: i % 2 === 0 ? stamp - i * 10_000 : null,
+        });
+        rollingInventory = deductInventoryForOrder(rollingInventory, [line], MENU_MAP).updatedInventory;
+        tableLinesByTableId.set(table.id, { line, orderCode });
+        fired.push({ tableId: table.id, orderCode, menuItemId: resolvedItem.id });
+      }
+
+      if (fired.length === 0) return [];
+
+      commitBranchMutation(
+        (prev) => ({
+          ...prev,
+          orderSeq: seqCursor,
+          kdsTickets: [...newTickets, ...prev.kdsTickets],
+          inventory: rollingInventory,
+          tables: prev.tables.map((t) => {
+            const added = tableLinesByTableId.get(t.id);
+            if (!added) return t;
+            return {
+              ...t,
+              lines: [...t.lines, added.line],
+              status: 'serving',
+              seatedAtMs: t.seatedAtMs ?? stamp,
+              guestCount: t.guestCount > 0 ? t.guestCount : Math.min(2, Math.max(1, t.seats)),
+              firedToKdsOrderCode: added.orderCode,
+            };
+          }),
+        }),
+        {
+          reason: 'ORDER_FIRED',
+          summary: {
+            orderCode: fired[0].orderCode,
+            tableCode: 'T01-T08',
+            tableLabel: { vi: 'Cao Điểm 8 Bàn', en: '8-Table Rush Surge' },
+            itemCount: fired.length,
+          },
+        }
+      );
+
+      showToast(
+        'amber',
+        language === 'vi'
+          ? `CAO ĐIỂM +3x · ${fired.length} phiếu đồng loạt tới Bar KDS`
+          : `RUSH HOUR SURGE (+3x) · ${fired.length} tickets fired to KDS`,
+        language === 'vi'
+          ? 'Tải Barista tăng vọt >94% · Thêm +1 Barista hoặc Bump KDS để giải tỏa'
+          : 'Barista utilization spiked 94%+ · Add +1 Barista or Bump KDS to clear'
+      );
+
+      return fired;
+    },
+    [activeBranchId, language, showToast, commitBranchMutation]
+  );
+
+  const bumpNextKdsPassTicket = useCallback((): {
+    orderCode: string;
+    tableId: string;
+    nextStatus: 'ready' | 'served';
+  } | null => {
+    const state = branchStatesRef.current[activeBranchId];
+    const preparing = state.kdsTickets
+      .filter((t) => t.status === 'preparing')
+      .sort((a, b) => a.createdAtMs - b.createdAtMs);
+    const queued = state.kdsTickets
+      .filter((t) => t.status === 'queued')
+      .sort((a, b) => a.createdAtMs - b.createdAtMs);
+    const ready = state.kdsTickets
+      .filter((t) => t.status === 'ready')
+      .sort((a, b) => a.createdAtMs - b.createdAtMs);
+
+    const pick =
+      preparing.length > 0
+        ? { ticket: preparing[0], nextStatus: 'ready' as const }
+        : queued.length > 0
+          ? { ticket: queued[0], nextStatus: 'ready' as const }
+          : ready.length > 0
+            ? { ticket: ready[0], nextStatus: 'served' as const }
+            : null;
+
+    if (!pick) return null;
+
+    advanceKdsStatus(pick.ticket.id, pick.nextStatus);
+    showToast(
+      'emerald',
+      language === 'vi'
+        ? `Bump KDS · ${pick.ticket.orderCode} -> ${pick.nextStatus === 'ready' ? 'SẴN SÀNG' : 'ĐÃ RA MÓN'}`
+        : `KDS Pass Bumped · ${pick.ticket.orderCode} -> ${pick.nextStatus.toUpperCase()}`,
+      language === 'vi'
+        ? `${pick.ticket.tableLabel.vi} · Đã đồng bộ BroadcastChannel`
+        : `${pick.ticket.tableLabel.en} · Synced live across terminals`
+    );
+
+    return {
+      orderCode: pick.ticket.orderCode,
+      tableId: pick.ticket.tableId,
+      nextStatus: pick.nextStatus,
+    };
+  }, [activeBranchId, advanceKdsStatus, language, showToast]);
+
   const resetShiftDemo = useCallback(() => {
     const freshNow = Date.now();
     const fresh = createFreshBranches(freshNow);
@@ -1144,6 +1405,9 @@ export function usePulseStore() {
     removeTableFromFloorplan,
     restockIngredient,
     restockAllLowStock,
+    fireQuickOrderFromRoastery,
+    triggerRushHourOrderBurst,
+    bumpNextKdsPassTicket,
     resetShiftDemo,
   };
 }

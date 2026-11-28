@@ -576,7 +576,7 @@ export const I18N: Record<Language, Dictionary> = {
     },
     footer: {
       attribution: 'Built by TVT Studio · Custom POS & Retail Architecture',
-      stack: 'PulsePOS v4.0 · Menu BCG Lab · Erlang-C Queue Sim · Multi-Tab KDS · .NET 10',
+      stack: 'PulsePOS v5.0 · 3D Roastery Twin · Menu BCG Lab · Erlang-C Queue Sim · Multi-Tab KDS · .NET 10',
       status: 'Đồng bộ Multi-Tab Live & Sổ cái Local hoạt động',
     },
   },
@@ -865,7 +865,7 @@ export const I18N: Record<Language, Dictionary> = {
     },
     footer: {
       attribution: 'Built by TVT Studio · Custom POS & Retail Architecture',
-      stack: 'PulsePOS v4.0 · Menu BCG Lab · Erlang-C Queue Sim · Multi-Tab KDS · .NET 10',
+      stack: 'PulsePOS v5.0 · 3D Roastery Twin · Menu BCG Lab · Erlang-C Queue Sim · Multi-Tab KDS · .NET 10',
       status: 'Multi-Tab Live Sync & Local Ledger Active',
     },
   },

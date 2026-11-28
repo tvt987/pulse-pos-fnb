@@ -39,7 +39,7 @@ app.MapGet("/health", (PosBranchStore store, TimeProvider clock) =>
     {
         status = "healthy",
         service = "PulsePos.Api",
-        version = "4.0.0",
+        version = "5.0.0",
         runtime = ".NET 10",
         branches = store.GetBranchIds(),
         timestampUtc = clock.GetUtcNow()
