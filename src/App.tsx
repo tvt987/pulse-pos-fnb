@@ -4,6 +4,15 @@ import type { MenuItem, PaidOrderRecord, PaymentMethod } from './types/pos';
 import { I18N } from './data/i18n';
 import { usePulseStore } from './state/usePulseStore';
 import { TopBar } from './components/TopBar';
+import {
+  StudioShortcutLegend,
+  type StudioShortcutItem,
+} from './components/StudioShortcutLegend';
+import {
+  dispatchWave9StageControl,
+  extractShortcutEventLike,
+  resolveStudioShortcut,
+} from './engines/wave9Studio';
 
 // Code-split 60fps Three.js 3D Roastery Twin, workspaces, labs, and modals into dedicated async chunks
 const RoasteryFloor3DStage = lazy(() =>
@@ -87,11 +96,23 @@ function WorkspaceSkeleton() {
   );
 }
 
+const PULSE_WORKSPACES = ['pos', 'kds', 'analytics', 'menu-lab', 'queue-lab'] as const;
+
+const PULSE_SHORTCUT_ITEMS: readonly StudioShortcutItem[] = [
+  { keys: '1-5', labelEn: 'Switch Workspaces', labelVi: 'Chuyển không gian làm việc' },
+  { keys: 'Space', labelEn: 'Play / Pause 3D Floor', labelVi: 'Chạy / Tạm dừng Sàn 3D' },
+  { keys: 'R', labelEn: 'Reset 3D Camera', labelVi: 'Đặt lại góc nhìn 3D' },
+  { keys: 'L', labelEn: 'Toggle EN / VI', labelVi: 'Đổi ngôn ngữ EN / VI' },
+  { keys: 'Ctrl+K', labelEn: 'Quick Command Palette', labelVi: 'Tìm kiếm nhanh lệnh/món' },
+  { keys: '?', labelEn: 'Shortcut Legend', labelVi: 'Bảng phím tắt' },
+];
+
 export default function App() {
   const store = usePulseStore();
   const dict = I18N[store.language];
 
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
   const [tableQrOpen, setTableQrOpen] = useState(false);
   const [floorplanOpen, setFloorplanOpen] = useState(false);
   const [modifierItem, setModifierItem] = useState<MenuItem | null>(null);
@@ -102,17 +123,58 @@ export default function App() {
   }>({ open: false, orderCode: '' });
   const [receiptOrder, setReceiptOrder] = useState<PaidOrderRecord | null>(null);
 
-  // Global Cmd+K / Ctrl+K shortcut for Quick Item Search
+  // Sync HTML lang attribute with live EN/VI store state
+  useEffect(() => {
+    document.documentElement.lang = store.language;
+  }, [store.language]);
+
+  // Global Studio Keyboard Shortcuts (preserves Cmd+K / Ctrl+K palette)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCmdOpen((prev) => !prev);
+        return;
+      }
+      if (cmdOpen || floorplanOpen || tableQrOpen || splitOpen || paymentState.open || Boolean(modifierItem) || Boolean(receiptOrder)) {
+        return;
+      }
+      const action = resolveStudioShortcut(
+        extractShortcutEventLike(e),
+        PULSE_WORKSPACES.length,
+        shortcutHelpOpen
+      );
+      if (!action) return;
+      if (action.type === 'toggle-pause') {
+        e.preventDefault();
+        dispatchWave9StageControl('toggle-pause');
+      } else if (action.type === 'reset-camera') {
+        dispatchWave9StageControl('reset-camera');
+      } else if (action.type === 'toggle-lang') {
+        store.setLanguage(store.language === 'en' ? 'vi' : 'en');
+      } else if (action.type === 'toggle-help') {
+        e.preventDefault();
+        setShortcutHelpOpen((prev) => !prev);
+      } else if (action.type === 'close-help') {
+        setShortcutHelpOpen(false);
+      } else if (action.type === 'section') {
+        const ws = PULSE_WORKSPACES[action.index - 1];
+        if (ws) store.setActiveWorkspace(ws);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [
+    cmdOpen,
+    floorplanOpen,
+    tableQrOpen,
+    splitOpen,
+    paymentState.open,
+    modifierItem,
+    receiptOrder,
+    shortcutHelpOpen,
+    store,
+  ]);
 
   const handleFireAndPay = () => {
     const orderCode = store.fireActiveTableToKds();
@@ -187,30 +249,32 @@ export default function App() {
               />
             </Suspense>
 
-            <Suspense fallback={<WorkspaceSkeleton />}>
-              <PosWorkspace
-                dict={dict}
-                language={store.language}
-                currency={store.currency}
-                tables={store.currentState.tables}
-                selectedTable={store.selectedTable}
-                pricing={store.selectedTablePricing}
-                onSelectTable={store.setSelectedTableId}
-                onQuickAdd={(item) => store.addItemToTable(item, 1)}
-                onOpenModifierModal={(item) => setModifierItem(item)}
-                onChangeQuantity={store.changeLineQuantity}
-                onClearTicket={store.clearActiveTicket}
-                onApplyPromo={store.setActivePromoCode}
-                onToggleVat={store.toggleActiveVat}
-                onOpenSplitBill={() => setSplitOpen(true)}
-                onOpenTableQr={() => setTableQrOpen(true)}
-                onOpenFloorplanDesigner={() => setFloorplanOpen(true)}
-                onFireKdsOnly={() => {
-                  store.fireActiveTableToKds();
-                }}
-                onFireAndPay={handleFireAndPay}
-              />
-            </Suspense>
+            <div className="cv-auto-section">
+              <Suspense fallback={<WorkspaceSkeleton />}>
+                <PosWorkspace
+                  dict={dict}
+                  language={store.language}
+                  currency={store.currency}
+                  tables={store.currentState.tables}
+                  selectedTable={store.selectedTable}
+                  pricing={store.selectedTablePricing}
+                  onSelectTable={store.setSelectedTableId}
+                  onQuickAdd={(item) => store.addItemToTable(item, 1)}
+                  onOpenModifierModal={(item) => setModifierItem(item)}
+                  onChangeQuantity={store.changeLineQuantity}
+                  onClearTicket={store.clearActiveTicket}
+                  onApplyPromo={store.setActivePromoCode}
+                  onToggleVat={store.toggleActiveVat}
+                  onOpenSplitBill={() => setSplitOpen(true)}
+                  onOpenTableQr={() => setTableQrOpen(true)}
+                  onOpenFloorplanDesigner={() => setFloorplanOpen(true)}
+                  onFireKdsOnly={() => {
+                    store.fireActiveTableToKds();
+                  }}
+                  onFireAndPay={handleFireAndPay}
+                />
+              </Suspense>
+            </div>
           </div>
         )}
 
@@ -419,6 +483,14 @@ export default function App() {
       )}
 
       {/* Toast Notification */}
+      <StudioShortcutLegend
+        language={store.language}
+        open={shortcutHelpOpen}
+        onToggle={() => setShortcutHelpOpen((prev) => !prev)}
+        onClose={() => setShortcutHelpOpen(false)}
+        items={PULSE_SHORTCUT_ITEMS}
+      />
+
       {store.toast && (
         <div
           role="status"

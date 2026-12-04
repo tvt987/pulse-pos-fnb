@@ -172,6 +172,7 @@ export function CommandPalette({
                           <img
                             src={item.image}
                             alt={item.name[language]}
+                            decoding="async"
                             className="h-9 w-9 shrink-0 rounded-lg object-cover"
                           />
                           <div className="min-w-0">

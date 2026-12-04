@@ -497,6 +497,7 @@ export function TableQrSimulatorModal({
                             <img
                               src={item.image}
                               alt={item.name[language]}
+                              decoding="async"
                               className="h-11 w-11 shrink-0 rounded-lg object-cover"
                             />
                             <div className="min-w-0">

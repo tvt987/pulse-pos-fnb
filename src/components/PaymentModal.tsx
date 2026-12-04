@@ -312,6 +312,7 @@ export function PaymentModal({
                   <img
                     src={liveVietQrUrl}
                     alt={`Live Techcombank VietQR ${orderCode}`}
+                    decoding="async"
                     onError={() => setLiveImgError(true)}
                     className="h-44 w-44 rounded-lg object-contain"
                   />

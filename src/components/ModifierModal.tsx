@@ -110,6 +110,7 @@ export function ModifierModal({
             <img
               src={item.image}
               alt={item.name[language]}
+              decoding="async"
               className="h-16 w-16 shrink-0 rounded-xl object-cover"
             />
             <div>

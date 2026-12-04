@@ -27,6 +27,13 @@ import type {
 import { MENU_MAP } from '../data/menu';
 import { formatCompactMoney } from '../engines/pricingEngine';
 import {
+  createFpsTelemetryMeter,
+  getReducedMotionScale,
+  shouldRunAnimationLoop,
+  WAVE9_STAGE_CONTROL_EVENT,
+  type Wave9StageControlDetail,
+} from '../engines/wave9Studio';
+import {
   advanceTicketArcs,
   BAKERY_PASS_POS,
   buildArcTrailPoints,
@@ -748,6 +755,38 @@ export function RoasteryFloor3DStage({
   const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
   const [lastArrivalLabel, setLastArrivalLabel] = useState<string | null>(null);
   const [stockLock409Banner, setStockLock409Banner] = useState<string | null>(null);
+  const [isSimPaused, setIsSimPaused] = useState<boolean>(false);
+  const languageRef = useRef<Language>(language);
+  const isSimPausedRef = useRef<boolean>(false);
+  const reducedMotionRef = useRef<boolean>(false);
+  const fpsTextRef = useRef<HTMLSpanElement | null>(null);
+  const fpsDotRef = useRef<HTMLSpanElement | null>(null);
+  const syncLoopStateRef = useRef<(() => void) | null>(null);
+  const resetOrbitRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+
+  useEffect(() => {
+    isSimPausedRef.current = isSimPaused;
+    syncLoopStateRef.current?.();
+  }, [isSimPaused]);
+
+  useEffect(() => {
+    const onStudioControl = (event: Event) => {
+      const detail = (event as CustomEvent<Wave9StageControlDetail>).detail;
+      if (!detail) return;
+      if (detail.action === 'toggle-pause') {
+        setIsSimPaused((prev) => !prev);
+      } else if (detail.action === 'reset-camera') {
+        setCameraMode('overview');
+        resetOrbitRef.current?.();
+      }
+    };
+    window.addEventListener(WAVE9_STAGE_CONTROL_EVENT, onStudioControl);
+    return () => window.removeEventListener(WAVE9_STAGE_CONTROL_EVENT, onStudioControl);
+  }, []);
 
   const pastryStock = useMemo(() => getLimitedPastryStock(inventory), [inventory]);
 
@@ -2045,25 +2084,127 @@ export function RoasteryFloor3DStage({
     resizeObserver.observe(container);
 
     // =====================================================================
-    // 60FPS ANIMATION LOOP
+    // 60FPS / 120HZ LIFECYCLE-GATED ANIMATION LOOP
     // =====================================================================
     let rafId = 0;
     let lastTimeMs = performance.now();
     let lastKdsRedrawMs = 0;
     let lastRushEmitSec = 0;
     let rushLoopCursor = 0;
+    let isTabVisible = !document.hidden;
+    let isInViewport = true;
+    const fpsMeter = createFpsTelemetryMeter(500);
+    fpsMeter.reset(lastTimeMs);
+
+    const reducedMotionQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    reducedMotionRef.current = Boolean(reducedMotionQuery?.matches);
+    const onReducedMotionChange = (ev: MediaQueryListEvent) => {
+      reducedMotionRef.current = ev.matches;
+    };
+    reducedMotionQuery?.addEventListener('change', onReducedMotionChange);
+
+    resetOrbitRef.current = () => {
+      orbitYawOffset = 0;
+      orbitPitchOffset = 0;
+    };
+
     const desiredCamPos = new THREE.Vector3();
     const desiredLookAt = new THREE.Vector3();
 
-    const animate = (now: number) => {
+    const pauseLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (fpsTextRef.current) {
+        fpsTextRef.current.textContent = fpsMeter.formatPaused(languageRef.current);
+      }
+      if (fpsDotRef.current) {
+        fpsDotRef.current.style.backgroundColor = 'var(--accent-caramel)';
+      }
+    };
+
+    const resumeLoop = () => {
+      if (
+        rafId !== 0 ||
+        !shouldRunAnimationLoop({
+          tabVisible: isTabVisible,
+          inViewport: isInViewport,
+          userPaused: isSimPausedRef.current,
+        })
+      ) {
+        return;
+      }
+      lastTimeMs = performance.now();
+      fpsMeter.reset(lastTimeMs);
+      if (fpsDotRef.current) {
+        fpsDotRef.current.style.backgroundColor = 'var(--accent-emerald)';
+      }
       rafId = window.requestAnimationFrame(animate);
-      const rawDt = Math.max(0.001, (now - lastTimeMs) / 1000);
-      const dt = Math.min(0.05, rawDt);
-      const camDt = Math.min(0.28, rawDt);
+    };
+
+    const syncLoopState = () => {
+      if (
+        shouldRunAnimationLoop({
+          tabVisible: isTabVisible,
+          inViewport: isInViewport,
+          userPaused: isSimPausedRef.current,
+        })
+      ) {
+        resumeLoop();
+      } else {
+        pauseLoop();
+      }
+    };
+    syncLoopStateRef.current = syncLoopState;
+
+    const onVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      syncLoopState();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (!entry) return;
+              isInViewport = entry.isIntersecting;
+              syncLoopState();
+            },
+            { threshold: 0.05 }
+          )
+        : null;
+    intersectionObserver?.observe(container);
+
+    const animate = (now: number) => {
+      if (
+        !shouldRunAnimationLoop({
+          tabVisible: isTabVisible,
+          inViewport: isInViewport,
+          userPaused: isSimPausedRef.current,
+        })
+      ) {
+        rafId = 0;
+        return;
+      }
+      rafId = window.requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTimeMs) / 1000, 0.05);
+      const safeDt = Math.max(0.001, dt);
       lastTimeMs = now;
-      simTimeRef.current += dt;
+      const motionScale = getReducedMotionScale(reducedMotionRef.current);
+      simTimeRef.current += safeDt * motionScale;
       const tSec = simTimeRef.current;
       const snap = liveStateRef.current;
+
+      const fpsSample = fpsMeter.sample(now);
+      if (fpsSample && fpsTextRef.current) {
+        fpsTextRef.current.textContent = fpsSample.label;
+      }
 
       // Reset drag offset cleanly whenever camera mode switches
       if (snap.cameraMode !== lastModeSeen) {
@@ -2090,7 +2231,7 @@ export function RoasteryFloor3DStage({
         preset.target.z + rotatedZ
       );
 
-      const camLerp = 1 - Math.exp(-8.5 * camDt);
+      const camLerp = 1 - Math.exp(-8.5 * safeDt);
       camera.position.lerp(desiredCamPos, camLerp);
       currentLookTarget.lerp(desiredLookAt, camLerp);
       if (Math.abs(camera.fov - preset.fov) > 0.05) {
@@ -2281,10 +2422,15 @@ export function RoasteryFloor3DStage({
       renderer.render(scene, camera);
     };
 
-    rafId = window.requestAnimationFrame(animate);
+    syncLoopState();
 
     return () => {
+      syncLoopStateRef.current = null;
+      resetOrbitRef.current = null;
       window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      intersectionObserver?.disconnect();
+      reducedMotionQuery?.removeEventListener('change', onReducedMotionChange);
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
@@ -2430,6 +2576,45 @@ export function RoasteryFloor3DStage({
               />
               {statusPillMeta.label}
             </span>
+
+            {/* Throttled 500ms Live FPS / Frame-Time Telemetry Pill */}
+            <span
+              data-testid="fps-telemetry-pill"
+              aria-label={language === 'vi' ? 'Thông số khung hình 3D trực tiếp' : 'Live 3D FPS and Frame-Time telemetry'}
+              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono-num text-[10px] font-bold"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <span
+                ref={fpsDotRef}
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{
+                  backgroundColor: isSimPaused
+                    ? 'var(--accent-caramel)'
+                    : 'var(--accent-emerald)',
+                }}
+              />
+              <span ref={fpsTextRef}>60 FPS · 16.7ms</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setIsSimPaused((prev) => !prev)}
+              aria-pressed={isSimPaused}
+              data-testid="roastery-3d-pause-toggle"
+              title={language === 'vi' ? 'Tạm dừng / Chạy 3D (Space)' : 'Play / Pause 3D (Space)'}
+              className="cursor-pointer rounded-full border px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase transition-colors hover:opacity-80"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              {isSimPaused ? (language === 'vi' ? 'CHẠY' : 'PLAY') : (language === 'vi' ? 'DỪNG' : 'PAUSE')}
+            </button>
           </div>
           <h1 className="mt-1 font-display text-base font-extrabold tracking-tight sm:text-lg">
             {language === 'vi'
