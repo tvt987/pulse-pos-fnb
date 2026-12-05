@@ -14,7 +14,7 @@ export interface Vec3 {
 
 export type RoasteryTableState = 'OPEN' | 'SEATED' | 'BREWING' | 'READY' | 'OVERLOADED';
 export type TableArchetype = 'window-booth' | 'tasting-bar' | 'oak-table';
-export type CameraMode = 'overview' | 'barista-pov' | 'floorplan';
+export type CameraMode = 'overview' | 'barista-pov' | 'roaster-alcove' | 'floorplan';
 export type QuickFireSkuKey = 'coldbrew' | 'matcha' | 'croissant';
 export type TicketArcCategory = 'coldbrew' | 'matcha' | 'croissant' | 'coffee' | 'brunch';
 
@@ -138,19 +138,19 @@ export const ESPRESSO_BAR_PASS_POS: Vec3 = { x: 1.65, y: 1.36, z: -2.95 };
 export const BAKERY_PASS_POS: Vec3 = { x: -2.05, y: 1.24, z: -2.95 };
 
 export const TABLE_STATE_COLORS: Record<RoasteryTableState, string> = {
-  OPEN: '#B6A898',
+  OPEN: '#A89684',
   SEATED: '#25638A',
-  BREWING: '#C85A32',
+  BREWING: '#D97706',
   READY: '#2D6A4F',
   OVERLOADED: '#D93829',
 };
 
 export const ARC_CATEGORY_COLORS: Record<TicketArcCategory, string> = {
-  coldbrew: '#B45309',
-  matcha: '#2D6A4F',
-  croissant: '#D97706',
-  coffee: '#C85A32',
-  brunch: '#9A3412',
+  coldbrew: '#D4943A',
+  matcha: '#3A8F6B',
+  croissant: '#E89B3C',
+  coffee: '#D97A3E',
+  brunch: '#C85A32',
 };
 
 export const QUICK_FIRE_MENU_MAP: Record<QuickFireSkuKey, string> = {
@@ -159,14 +159,14 @@ export const QUICK_FIRE_MENU_MAP: Record<QuickFireSkuKey, string> = {
   croissant: 'item-croissant',
 };
 
-/** 8 sculpted clickable 3D tables across Window Booths, Communal Tasting Bar, and Oak Hall */
+/** 12 sculpted clickable 3D tables (T01-T12) across Sunlit Crittall Window, Tasting Bar, Oak Hall & Roaster Lounge */
 export const ROASTERY_FLOOR_LAYOUTS: readonly RoasteryTableLayout[] = [
   {
     id: 'T01',
     code: 'T01',
     archetype: 'window-booth',
     seats: 2,
-    position: { x: -5.1, y: 0, z: -0.55 },
+    position: { x: -5.45, y: 0, z: -1.15 },
     rotationY: Math.PI / 2,
     zoneEn: 'Sunlit Window',
     zoneVi: 'Cửa Kính Nắng',
@@ -175,8 +175,8 @@ export const ROASTERY_FLOOR_LAYOUTS: readonly RoasteryTableLayout[] = [
     id: 'T02',
     code: 'T02',
     archetype: 'window-booth',
-    seats: 2,
-    position: { x: -5.1, y: 0, z: 2.55 },
+    seats: 4,
+    position: { x: -5.45, y: 0, z: 1.25 },
     rotationY: Math.PI / 2,
     zoneEn: 'Sunlit Window',
     zoneVi: 'Cửa Kính Nắng',
@@ -184,19 +184,19 @@ export const ROASTERY_FLOOR_LAYOUTS: readonly RoasteryTableLayout[] = [
   {
     id: 'T03',
     code: 'T03',
-    archetype: 'tasting-bar',
+    archetype: 'window-booth',
     seats: 2,
-    position: { x: -2.15, y: 0, z: -0.75 },
-    rotationY: 0,
-    zoneEn: 'Tasting Bar',
-    zoneVi: 'Quầy Thử Vị',
+    position: { x: -5.45, y: 0, z: 3.55 },
+    rotationY: Math.PI / 2,
+    zoneEn: 'Sunlit Window',
+    zoneVi: 'Cửa Kính Nắng',
   },
   {
     id: 'T04',
     code: 'T04',
     archetype: 'tasting-bar',
     seats: 2,
-    position: { x: 2.15, y: 0, z: -0.75 },
+    position: { x: -2.45, y: 0, z: -0.95 },
     rotationY: 0,
     zoneEn: 'Tasting Bar',
     zoneVi: 'Quầy Thử Vị',
@@ -204,42 +204,82 @@ export const ROASTERY_FLOOR_LAYOUTS: readonly RoasteryTableLayout[] = [
   {
     id: 'T05',
     code: 'T05',
-    archetype: 'oak-table',
+    archetype: 'tasting-bar',
     seats: 4,
-    position: { x: -1.85, y: 0, z: 2.45 },
+    position: { x: 0.15, y: 0, z: -0.95 },
     rotationY: 0,
-    zoneEn: 'Oak Main Hall',
-    zoneVi: 'Sảnh Gỗ Sồi',
+    zoneEn: 'Tasting Bar',
+    zoneVi: 'Quầy Thử Vị',
   },
   {
     id: 'T06',
     code: 'T06',
-    archetype: 'oak-table',
-    seats: 4,
-    position: { x: 1.95, y: 0, z: 2.45 },
+    archetype: 'tasting-bar',
+    seats: 2,
+    position: { x: 2.75, y: 0, z: -0.95 },
     rotationY: 0,
-    zoneEn: 'Oak Main Hall',
-    zoneVi: 'Sảnh Gỗ Sồi',
+    zoneEn: 'Tasting Bar',
+    zoneVi: 'Quầy Thử Vị',
   },
   {
     id: 'T07',
     code: 'T07',
-    archetype: 'window-booth',
-    seats: 2,
-    position: { x: 5.1, y: 0, z: -0.55 },
-    rotationY: -Math.PI / 2,
-    zoneEn: 'Atrium Terrace',
-    zoneVi: 'Hiên Nắng',
+    archetype: 'oak-table',
+    seats: 4,
+    position: { x: -2.35, y: 0, z: 1.55 },
+    rotationY: 0,
+    zoneEn: 'Oak Main Hall',
+    zoneVi: 'Sảnh Gỗ Sồi',
   },
   {
     id: 'T08',
     code: 'T08',
     archetype: 'oak-table',
     seats: 4,
-    position: { x: 5.05, y: 0, z: 2.55 },
+    position: { x: 0.45, y: 0, z: 1.55 },
+    rotationY: 0,
+    zoneEn: 'Oak Main Hall',
+    zoneVi: 'Sảnh Gỗ Sồi',
+  },
+  {
+    id: 'T09',
+    code: 'T09',
+    archetype: 'oak-table',
+    seats: 4,
+    position: { x: -2.35, y: 0, z: 3.75 },
+    rotationY: 0,
+    zoneEn: 'Oak Main Hall',
+    zoneVi: 'Sảnh Gỗ Sồi',
+  },
+  {
+    id: 'T10',
+    code: 'T10',
+    archetype: 'oak-table',
+    seats: 2,
+    position: { x: 0.45, y: 0, z: 3.75 },
+    rotationY: 0,
+    zoneEn: 'Roaster Lounge',
+    zoneVi: 'Góc Xưởng Rang',
+  },
+  {
+    id: 'T11',
+    code: 'T11',
+    archetype: 'oak-table',
+    seats: 4,
+    position: { x: 3.55, y: 0, z: 1.75 },
     rotationY: -Math.PI / 2,
-    zoneEn: 'Atrium Terrace',
-    zoneVi: 'Hiên Nắng',
+    zoneEn: 'Roaster Lounge',
+    zoneVi: 'Góc Xưởng Rang',
+  },
+  {
+    id: 'T12',
+    code: 'T12',
+    archetype: 'window-booth',
+    seats: 4,
+    position: { x: 3.55, y: 0, z: 3.85 },
+    rotationY: -Math.PI / 2,
+    zoneEn: 'Roaster VIP',
+    zoneVi: 'VIP Xưởng Rang',
   },
 ];
 
@@ -268,26 +308,36 @@ export function getCameraPreset(mode: CameraMode): CameraRigPreset {
   if (mode === 'barista-pov') {
     return {
       mode: 'barista-pov',
-      // Standing behind the walnut & copper 3-group espresso bar looking right over the gleaming machine, KDS monitor & pastry case out across the entire sunlit cafe floor
-      position: { x: -0.1, y: 2.52, z: -4.65 },
-      target: { x: 0.0, y: 1.08, z: 1.25 },
-      fov: 58,
+      // Authentic Barista POV standing behind the 3-group La Marzocco brass/obsidian espresso bar looking through rising steam over the sunlit dining hall
+      position: { x: -0.25, y: 2.52, z: -4.65 },
+      target: { x: 0.15, y: 1.15, z: 1.2 },
+      fov: 54,
+    };
+  }
+  if (mode === 'roaster-alcove') {
+    return {
+      mode: 'roaster-alcove',
+      // Dramatic architectural close-up of the glass-walled rotating copper drum roaster & cooling tray
+      position: { x: 2.45, y: 2.25, z: 1.95 },
+      target: { x: 6.1, y: 1.35, z: -1.95 },
+      fov: 44,
     };
   }
   if (mode === 'floorplan') {
     return {
       mode: 'floorplan',
-      position: { x: 0.0, y: 14.2, z: 2.15 },
-      target: { x: 0.0, y: 0.2, z: -0.25 },
-      fov: 42,
+      // Roof-lift SectionCutawayGLSL architectural floorplan top-down perspective
+      position: { x: 0.0, y: 14.8, z: 2.65 },
+      target: { x: -0.2, y: 0.25, z: 0.15 },
+      fov: 44,
     };
   }
   return {
     mode: 'overview',
-    // Tight sunlit architectural 3/4 framing showcasing the copper espresso bar, sunlit windows & all 8 clickable tables
-    position: { x: 6.75, y: 6.05, z: 8.15 },
-    target: { x: -0.25, y: 1.05, z: -0.65 },
-    fov: 41,
+    // Architectural Digest 3/4 flagship framing: Crittall windows + sunlit Saigon street left, 3-group espresso bar center-back, copper drum roaster right, herringbone oak floor & banquettes foreground
+    position: { x: 3.4, y: 3.7, z: 9.2 },
+    target: { x: 0.35, y: 1.42, z: -1.9 },
+    fov: 48,
   };
 }
 
@@ -601,7 +651,7 @@ export function computeRoasteryTelemetry(params: {
 }
 
 /**
- * Projects live POS TableSlot + KDS Tickets onto the 8 clickable 3D tables (T01-T08).
+ * Projects live POS TableSlot + KDS Tickets onto the clickable 3D tables (T01-T12 + dynamic Floorplan Designer tables).
  */
 export function deriveRoasteryTables(
   tables: readonly TableSlot[],
@@ -610,10 +660,66 @@ export function deriveRoasteryTables(
   rushActive: boolean,
   baristaUtilizationPercent: number
 ): RoasteryTableNode[] {
-  const tableMap = new Map(tables.map((t) => [t.id, t]));
+  const dineInSlots = tables.filter((t) => t.kind === 'dine-in');
+  const slotMap = new Map(dineInSlots.map((t) => [t.id, t]));
 
-  return ROASTERY_FLOOR_LAYOUTS.map((layout) => {
-    const slot = tableMap.get(layout.id);
+  // Preserve layout order for existing tables + include any user-added Floorplan Designer tables dynamically
+  const layoutEntries: Array<{ layout: RoasteryTableLayout; slot?: TableSlot }> = [];
+  const seen = new Set<string>();
+
+  for (const layout of ROASTERY_FLOOR_LAYOUTS) {
+    const slot = slotMap.get(layout.id);
+    if (slot || dineInSlots.length === 0) {
+      layoutEntries.push({ layout, slot });
+      seen.add(layout.id);
+    }
+  }
+
+  const extraSpawns: Array<[number, number]> = [
+    [1.85, 3.85],
+    [1.85, 1.55],
+    [-0.15, 3.85],
+    [-0.15, 1.55],
+    [3.65, 0.45],
+  ];
+  let extraIndex = 0;
+  for (const slot of dineInSlots) {
+    if (seen.has(slot.id)) continue;
+    const [defaultX, defaultZ] = extraSpawns[extraIndex % extraSpawns.length];
+    const zoneLower = `${slot.zone.en} ${slot.zone.vi}`.toLowerCase();
+    const archetype: TableArchetype = zoneLower.includes('window')
+      ? 'window-booth'
+      : zoneLower.includes('bar')
+        ? 'tasting-bar'
+        : 'oak-table';
+    layoutEntries.push({
+      layout: {
+        id: slot.id,
+        code: slot.code,
+        archetype,
+        seats: slot.seats,
+        position: {
+          x: slot.floorX ?? defaultX,
+          y: 0,
+          z: slot.floorZ ?? defaultZ,
+        },
+        rotationY: slot.rotationY ?? 0,
+        zoneEn: slot.zone.en,
+        zoneVi: slot.zone.vi,
+      },
+      slot,
+    });
+    extraIndex += 1;
+  }
+
+  return layoutEntries.map(({ layout, slot }) => {
+    const position: Vec3 = {
+      x: slot?.floorX ?? layout.position.x,
+      y: 0,
+      z: slot?.floorZ ?? layout.position.z,
+    };
+    const rotationY = slot?.rotationY ?? layout.rotationY;
+
     const tableTickets = kdsTickets.filter(
       (ticket) => ticket.tableId === layout.id && ticket.status !== 'served'
     );
@@ -671,12 +777,12 @@ export function deriveRoasteryTables(
       code: layout.code,
       labelEn: slot?.label.en ?? `Table ${layout.code.slice(1)}`,
       labelVi: slot?.label.vi ?? `Bàn ${layout.code.slice(1)}`,
-      zoneEn: layout.zoneEn,
-      zoneVi: layout.zoneVi,
+      zoneEn: slot?.zone.en ?? layout.zoneEn,
+      zoneVi: slot?.zone.vi ?? layout.zoneVi,
       archetype: layout.archetype,
       seats: slot?.seats ?? layout.seats,
-      position: layout.position,
-      rotationY: layout.rotationY,
+      position,
+      rotationY,
       state,
       activeItemCount,
       activeTicketCount: tableTickets.length,
@@ -724,7 +830,7 @@ export function sampleSteamWispState(
 }
 
 /**
- * Builds a deterministic 8-table Rush Hour Surge order burst plan.
+ * Builds a deterministic 12-table Rush Hour Surge order burst plan.
  */
 export function buildRushSurgeBurstPlan(
   inventory: readonly InventoryItem[],
@@ -740,6 +846,10 @@ export function buildRushSurgeBurstPlan(
     'coldbrew',
     'matcha',
     'croissant',
+    'coldbrew',
+    'matcha',
+    'coldbrew',
+    'matcha',
   ];
 
   let plannedCroissants = 0;

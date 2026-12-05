@@ -23,6 +23,64 @@ export const FLOORPLAN_ZONE_MAP: Record<FloorplanZoneKey, FloorplanZoneOption> =
 
 export const MIN_TABLE_SEATS = 2;
 export const MAX_TABLE_SEATS = 10;
+export const FIRE_CODE_MAX_SEATS = 60;
+export const FLOOR_MIN_X = -5.6;
+export const FLOOR_MAX_X = 5.1;
+export const FLOOR_MIN_Z = -1.25;
+export const FLOOR_MAX_Z = 4.15;
+
+export interface FireCodeCapacitySummary {
+  readonly dineInTableCount: number;
+  readonly totalSeats: number;
+  readonly maxFireCodeSeats: number;
+  readonly utilizationPercent: number;
+  readonly compliant: boolean;
+}
+
+export function computeFireCodeCapacity(tables: readonly TableSlot[]): FireCodeCapacitySummary {
+  const dineIn = tables.filter((t) => t.kind === 'dine-in');
+  const totalSeats = dineIn.reduce((sum, t) => sum + Math.max(0, t.seats), 0);
+  const utilizationPercent = Math.round((totalSeats / FIRE_CODE_MAX_SEATS) * 1000) / 10;
+  return {
+    dineInTableCount: dineIn.length,
+    totalSeats,
+    maxFireCodeSeats: FIRE_CODE_MAX_SEATS,
+    utilizationPercent,
+    compliant: totalSeats <= FIRE_CODE_MAX_SEATS,
+  };
+}
+
+export function clampFloorCoordinates(x: number, z: number): { floorX: number; floorZ: number } {
+  const safeX = Number.isFinite(x) ? Math.max(FLOOR_MIN_X, Math.min(FLOOR_MAX_X, x)) : 0;
+  const safeZ = Number.isFinite(z) ? Math.max(FLOOR_MIN_Z, Math.min(FLOOR_MAX_Z, z)) : 1.5;
+  return {
+    floorX: Math.round(safeX * 100) / 100,
+    floorZ: Math.round(safeZ * 100) / 100,
+  };
+}
+
+export function moveFloorplanTable(
+  tables: TableSlot[],
+  tableId: string,
+  x: number,
+  z: number
+): FloorplanMutationResult {
+  const target = tables.find((t) => t.id === tableId);
+  if (!target) {
+    return { ok: false, tables, error: 'TABLE_NOT_FOUND' };
+  }
+  if (isServiceChannelTable(target)) {
+    return { ok: false, tables, error: 'SYSTEM_CHANNEL' };
+  }
+  const { floorX, floorZ } = clampFloorCoordinates(x, z);
+  let moved: TableSlot = target;
+  const nextTables = tables.map((table) => {
+    if (table.id !== tableId) return table;
+    moved = { ...table, floorX, floorZ };
+    return moved;
+  });
+  return { ok: true, tables: nextTables, affectedTable: moved };
+}
 
 export type FloorplanErrorCode =
   | 'INVALID_CODE'

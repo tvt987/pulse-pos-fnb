@@ -102,6 +102,9 @@ export interface TableSlot {
   promoCode: string;
   vatEnabled: boolean;
   firedToKdsOrderCode: string | null;
+  floorX?: number;
+  floorZ?: number;
+  rotationY?: number;
 }
 
 export interface KdsTicketItem {

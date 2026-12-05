@@ -175,6 +175,50 @@ app.MapPost("/api/v1/operations/queue-simulate", (QueueSimulationRequest request
     }
 });
 
+// 8. Wave 11 Closed-Form Roastery Physics Bundle (Exact Erlang-C + Darcy Espresso + Newsvendor Par Q*)
+app.MapPost("/api/v1/operations/roastery-physics", (RoasteryPhysicsBundleRequest request) =>
+{
+    var erlang = RoasteryPhysicsEngine.EvaluateExactErlangC(
+        request.ErlangC ?? new ExactErlangCRequest(54.0, 36.0, 2, 7.0));
+    var darcy = RoasteryPhysicsEngine.EvaluateDarcyEspresso(
+        request.Darcy ?? new DarcyEspressoRequest());
+    var newsvendor = RoasteryPhysicsEngine.EvaluateNewsvendorPastryPar(
+        request.Newsvendor ?? new NewsvendorPastryRequest());
+
+    return Results.Ok(new RoasteryPhysicsBundleResponse(erlang, darcy, newsvendor));
+});
+
+// 9. Optimistic 409 Conflict Table-Seat Lock (Multi-Terminal POS & Host Stand Concurrency)
+app.MapPost("/api/v1/branches/{branchId}/tables/{tableId}/lock", (
+    string branchId,
+    string tableId,
+    AcquireTableLockRequestDto request,
+    PosBranchStore store) =>
+{
+    var result = store.AcquireTableLock(branchId, tableId, request);
+    return result.StatusCode switch
+    {
+        StatusCodes.Status200OK => Results.Ok(result.Lock),
+        StatusCodes.Status409Conflict => Results.Conflict(result.Conflict),
+        _ => Results.NotFound(result.Error)
+    };
+});
+
+app.MapDelete("/api/v1/branches/{branchId}/tables/{tableId}/lock", (
+    string branchId,
+    string tableId,
+    string? terminalId,
+    PosBranchStore store) =>
+{
+    int status = store.ReleaseTableLock(branchId, tableId, terminalId);
+    return status switch
+    {
+        StatusCodes.Status200OK => Results.Ok(new { released = true, tableId = tableId.ToUpperInvariant() }),
+        StatusCodes.Status409Conflict => Results.Conflict(new ApiErrorDto("LOCK_OWNED_BY_ANOTHER_TERMINAL", "Cannot release lock held by another terminal.")),
+        _ => Results.NotFound(new ApiErrorDto("LOCK_NOT_FOUND", $"No active lock on table '{tableId}'."))
+    };
+});
+
 app.Run();
 
 public partial class Program;

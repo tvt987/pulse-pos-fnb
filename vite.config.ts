@@ -29,8 +29,20 @@ export default defineConfig({
               return 'react-vendor';
             }
           }
-          if (id.includes('/src/data/') || id.includes('\\src\\data\\')) {
-            return 'catalog-data';
+          if (
+            id.includes('/src/graphics/') ||
+            id.includes('\\src\\graphics\\') ||
+            id.includes('roasterySceneBuilder')
+          ) {
+            return 'graphics-aaa';
+          }
+          if (
+            id.includes('/src/data/') ||
+            id.includes('\\src\\data\\') ||
+            id.includes('/src/engines/') ||
+            id.includes('\\src\\engines\\')
+          ) {
+            return 'workbench-core';
           }
         },
       },

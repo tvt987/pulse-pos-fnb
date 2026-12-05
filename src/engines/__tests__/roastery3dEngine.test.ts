@@ -37,15 +37,28 @@ function makeFreshBranch() {
 }
 
 describe('roastery3dEngine (3D Specialty Roastery Floor & KDS Twin)', () => {
-  it('1. defines exactly 8 clickable 3D tables T01-T08 with unique coordinates', () => {
-    expect(ROASTERY_FLOOR_LAYOUTS).toHaveLength(8);
+  it('1. defines exactly 12 clickable 3D tables T01-T12 with unique coordinates', () => {
+    expect(ROASTERY_FLOOR_LAYOUTS).toHaveLength(12);
     const ids = ROASTERY_FLOOR_LAYOUTS.map((l) => l.id);
-    expect(ids).toEqual(['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08']);
+    expect(ids).toEqual([
+      'T01',
+      'T02',
+      'T03',
+      'T04',
+      'T05',
+      'T06',
+      'T07',
+      'T08',
+      'T09',
+      'T10',
+      'T11',
+      'T12',
+    ]);
 
     const uniqueCoords = new Set(
       ROASTERY_FLOOR_LAYOUTS.map((l) => `${l.position.x},${l.position.z}`)
     );
-    expect(uniqueCoords.size).toBe(8);
+    expect(uniqueCoords.size).toBe(12);
   });
 
   it('2. spans all three architectural table archetypes (window-booth, tasting-bar, oak-table)', () => {
@@ -70,7 +83,7 @@ describe('roastery3dEngine (3D Specialty Roastery Floor & KDS Twin)', () => {
     const branch = makeFreshBranch();
     const nodes = deriveRoasteryTables(branch.tables, branch.kdsTickets, FIXED_NOW, false, 58);
 
-    expect(nodes).toHaveLength(8);
+    expect(nodes).toHaveLength(12);
     const t01 = nodes.find((n) => n.id === 'T01')!;
     const t02 = nodes.find((n) => n.id === 'T02')!;
     const t03 = nodes.find((n) => n.id === 'T03')!;
@@ -487,10 +500,10 @@ describe('roastery3dEngine (3D Specialty Roastery Floor & KDS Twin)', () => {
     expect(check.httpStatus).toBe(409);
   });
 
-  it('28. plans deterministic 8-table rush burst while respecting limited croissant inventory', () => {
+  it('28. plans deterministic 12-table rush burst while respecting limited croissant inventory', () => {
     const branch = makeFreshBranch();
     const planFull = buildRushSurgeBurstPlan(branch.inventory, MENU_MAP);
-    expect(planFull).toHaveLength(8);
+    expect(planFull).toHaveLength(12);
     expect(planFull.map((p) => p.tableId)).toEqual([
       'T01',
       'T02',
@@ -500,6 +513,10 @@ describe('roastery3dEngine (3D Specialty Roastery Floor & KDS Twin)', () => {
       'T06',
       'T07',
       'T08',
+      'T09',
+      'T10',
+      'T11',
+      'T12',
     ]);
     expect(planFull.filter((p) => p.quickKey === 'croissant')).toHaveLength(2);
 

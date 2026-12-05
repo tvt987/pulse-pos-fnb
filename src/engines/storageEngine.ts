@@ -7,8 +7,8 @@ import type {
   WorkspaceId,
 } from '../types/pos';
 
-export const LEDGER_STORAGE_KEY = 'pulsepos_v2_shift_ledger';
-export const LEDGER_SCHEMA_VERSION = 2;
+export const LEDGER_STORAGE_KEY = 'pulsepos_v6_shift_ledger';
+export const LEDGER_SCHEMA_VERSION = 3;
 
 const IDB_NAME = 'PulsePOS_ShiftLedger_DB';
 const IDB_STORE = 'snapshots';

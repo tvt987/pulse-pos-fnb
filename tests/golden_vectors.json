@@ -1,0 +1,203 @@
+{
+  "schemaVersion": "pulse-pos-fnb-w11-v1",
+  "description": "Shared Wave 11 cross-language parity golden vectors verified by both Vitest (TS) and xUnit (.NET 10).",
+  "erlangC": [
+    {
+      "id": "calm_2_baristas",
+      "lambdaPerHour": 36.0,
+      "muPerHour": 36.0,
+      "servers": 2,
+      "slaMinutes": 7.0,
+      "expected": {
+        "trafficIntensityErlangs": 1.0,
+        "utilizationRho": 0.5,
+        "overloaded": false,
+        "stabilityStatus": "STABLE",
+        "p0": 0.333333,
+        "erlangC": 0.333333,
+        "avgQueueWaitMinutes": 0.555556,
+        "avgQueueWaitSeconds": 33.333,
+        "avgQueueLength": 0.333333,
+        "minStableServers": 2
+      }
+    },
+    {
+      "id": "morning_peak_3_baristas",
+      "lambdaPerHour": 81.0,
+      "muPerHour": 36.0,
+      "servers": 3,
+      "slaMinutes": 7.0,
+      "expected": {
+        "trafficIntensityErlangs": 2.25,
+        "utilizationRho": 0.75,
+        "overloaded": false,
+        "stabilityStatus": "STABLE",
+        "p0": 0.074766,
+        "erlangC": 0.567757,
+        "avgQueueWaitMinutes": 1.261682,
+        "avgQueueWaitSeconds": 75.701,
+        "avgQueueLength": 1.703271,
+        "minStableServers": 3
+      }
+    },
+    {
+      "id": "high_load_4_baristas",
+      "lambdaPerHour": 115.2,
+      "muPerHour": 36.0,
+      "servers": 4,
+      "slaMinutes": 7.0,
+      "expected": {
+        "trafficIntensityErlangs": 3.2,
+        "utilizationRho": 0.8,
+        "overloaded": false,
+        "stabilityStatus": "STABLE",
+        "p0": 0.027303,
+        "erlangC": 0.596432,
+        "avgQueueWaitMinutes": 1.242568,
+        "avgQueueWaitSeconds": 74.554,
+        "avgQueueLength": 2.38573,
+        "minStableServers": 4
+      }
+    },
+    {
+      "id": "boundary_overloaded_rho_eq_1",
+      "lambdaPerHour": 72.0,
+      "muPerHour": 36.0,
+      "servers": 2,
+      "slaMinutes": 7.0,
+      "expected": {
+        "trafficIntensityErlangs": 2.0,
+        "utilizationRho": 1.0,
+        "overloaded": true,
+        "stabilityStatus": "OVERLOADED",
+        "p0": 0.0,
+        "erlangC": 1.0,
+        "avgQueueWaitMinutes": null,
+        "minStableServers": 3
+      }
+    },
+    {
+      "id": "surge_overloaded_rho_gt_1",
+      "lambdaPerHour": 96.0,
+      "muPerHour": 36.0,
+      "servers": 2,
+      "slaMinutes": 7.0,
+      "expected": {
+        "trafficIntensityErlangs": 2.666667,
+        "utilizationRho": 1.333333,
+        "overloaded": true,
+        "stabilityStatus": "OVERLOADED",
+        "p0": 0.0,
+        "erlangC": 1.0,
+        "avgQueueWaitMinutes": null,
+        "minStableServers": 3
+      }
+    }
+  ],
+  "darcyEspresso": [
+    {
+      "id": "sca_sweet_spot_classic",
+      "doseGrams": 18.5,
+      "yieldGrams": 37.0,
+      "pressureBar": 9.0,
+      "brewTempC": 93.4,
+      "grindMicrons": 280.0,
+      "shotTimeSec": 28.0,
+      "expected": {
+        "brewRatio": 2.0,
+        "extractionYieldPercent": 20.505,
+        "tdsPercent": 10.2525,
+        "dissolvedSolidsGrams": 3.793425,
+        "zone": "SCA_SWEET_SPOT",
+        "inScaSweetSpot": true
+      }
+    },
+    {
+      "id": "under_extracted_coarse_fast",
+      "doseGrams": 18.5,
+      "yieldGrams": 28.0,
+      "pressureBar": 6.0,
+      "brewTempC": 89.0,
+      "grindMicrons": 380.0,
+      "shotTimeSec": 19.0,
+      "expected": {
+        "brewRatio": 1.5135,
+        "extractionYieldPercent": 12.0208,
+        "tdsPercent": 7.9423,
+        "dissolvedSolidsGrams": 2.223851,
+        "zone": "UNDER_EXTRACTED",
+        "inScaSweetSpot": false
+      }
+    },
+    {
+      "id": "over_extracted_fine_lungo",
+      "doseGrams": 18.0,
+      "yieldGrams": 54.0,
+      "pressureBar": 9.5,
+      "brewTempC": 96.0,
+      "grindMicrons": 210.0,
+      "shotTimeSec": 38.0,
+      "expected": {
+        "brewRatio": 3.0,
+        "extractionYieldPercent": 26.3414,
+        "tdsPercent": 8.7805,
+        "dissolvedSolidsGrams": 4.741455,
+        "zone": "OVER_EXTRACTED",
+        "inScaSweetSpot": false
+      }
+    }
+  ],
+  "newsvendorPastry": [
+    {
+      "id": "croissant_standard",
+      "sellingPriceVnd": 58000,
+      "unitCostVnd": 17500,
+      "salvageValueVnd": 8000,
+      "meanDemand": 48.0,
+      "stdDevDemand": 11.0,
+      "expected": {
+        "underageCostVnd": 40500,
+        "overageCostVnd": 9500,
+        "criticalFractile": 0.81,
+        "zScore": 0.877896,
+        "optimalParContinuous": 57.6569,
+        "optimalParUnits": 58,
+        "expectedDailyProfitVnd": 1794749
+      }
+    },
+    {
+      "id": "pain_suisse_high_margin",
+      "sellingPriceVnd": 75000,
+      "unitCostVnd": 25000,
+      "salvageValueVnd": 5000,
+      "meanDemand": 36.0,
+      "stdDevDemand": 8.0,
+      "expected": {
+        "underageCostVnd": 50000,
+        "overageCostVnd": 20000,
+        "criticalFractile": 0.714286,
+        "zScore": 0.565949,
+        "optimalParContinuous": 40.5276,
+        "optimalParUnits": 41,
+        "expectedDailyProfitVnd": 1609653
+      }
+    },
+    {
+      "id": "symmetric_fractile_half",
+      "sellingPriceVnd": 60000,
+      "unitCostVnd": 35000,
+      "salvageValueVnd": 10000,
+      "meanDemand": 40.0,
+      "stdDevDemand": 10.0,
+      "expected": {
+        "underageCostVnd": 25000,
+        "overageCostVnd": 25000,
+        "criticalFractile": 0.5,
+        "zScore": 0.0,
+        "optimalParContinuous": 40.0,
+        "optimalParUnits": 40,
+        "expectedDailyProfitVnd": 800529
+      }
+    }
+  ]
+}

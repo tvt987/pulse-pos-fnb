@@ -53,6 +53,8 @@ import {
 } from '../engines/posSyncEngine';
 import {
   addFloorplanTable,
+  computeFireCodeCapacity,
+  moveFloorplanTable,
   removeFloorplanTable,
   reorderFloorplanTable,
   updateFloorplanTable,
@@ -60,6 +62,30 @@ import {
   type NewTableDraft,
   type TableUpdatePatch,
 } from '../engines/floorplanEditorEngine';
+import {
+  evaluateDarcyEspresso,
+  evaluateExactErlangC,
+  evaluateNewsvendorPastryPar,
+  type DarcyEspressoInput,
+  type NewsvendorPastryInput,
+} from '../engines/roasteryPhysicsEngine';
+import {
+  acquireTableSeatLock,
+  releaseTableSeatLock,
+  type TableLockAttemptResult,
+  type TableSeatLock,
+} from '../engines/tableLockEngine';
+import { resolveApiTransportMode } from '../engines/apiClient';
+import {
+  BARISTA_ORDER_SHARE,
+  BARISTA_SERVICE_RATE_PER_HOUR,
+} from '../engines/kitchenQueueEngine';
+import {
+  DEFAULT_ROASTERY_BARISTAS,
+  MAX_ROASTERY_BARISTAS,
+  MIN_ROASTERY_BARISTAS,
+  type CameraMode,
+} from '../engines/roastery3dEngine';
 
 export interface ToastMessage {
   id: string;
@@ -139,6 +165,38 @@ export function usePulseStore() {
   );
   const [selectedTableId, setSelectedTableId] = useState<string>('T01');
   const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  // Wave 11 Spatial Twin & Operations Physics shared state (coupled live to 3D Roastery Stage)
+  const [diurnalHour, setDiurnalHour] = useState<number>(9.5); // 09:30 Morning Rush hero default
+  const [cameraMode, setCameraMode] = useState<CameraMode>('overview');
+  const [baristaCount, setBaristaCountRaw] = useState<number>(DEFAULT_ROASTERY_BARISTAS);
+  const [rushActive, setRushActive] = useState<boolean>(false);
+  const [queueOrdersPerHour, setQueueOrdersPerHour] = useState<number>(64);
+  const [darcyInput, setDarcyInput] = useState<DarcyEspressoInput>({
+    doseGrams: 18.5,
+    yieldGrams: 37.0,
+    pressureBar: 9.0,
+    brewTempC: 93.4,
+    grindMicrons: 280,
+    shotTimeSec: 28,
+  });
+  const [newsvendorInput, setNewsvendorInput] = useState<NewsvendorPastryInput>({
+    sellingPriceVnd: 58000,
+    unitCostVnd: 17500,
+    salvageValueVnd: 8000,
+    meanDemand: 48,
+    stdDevDemand: 11,
+  });
+  const [tableLocks, setTableLocks] = useState<Record<string, TableSeatLock>>({});
+  const [lastLockConflict, setLastLockConflict] = useState<TableLockAttemptResult | null>(null);
+  const [apiTransportMode] = useState(() => resolveApiTransportMode());
+
+  const setBaristaCount = useCallback((next: number | ((prev: number) => number)) => {
+    setBaristaCountRaw((prev) => {
+      const val = typeof next === 'function' ? next(prev) : next;
+      return Math.max(MIN_ROASTERY_BARISTAS, Math.min(MAX_ROASTERY_BARISTAS, Math.round(val)));
+    });
+  }, []);
 
   const [connectedTabs, setConnectedTabs] = useState<number>(1);
   const [lastSyncLatencyMs, setLastSyncLatencyMs] = useState<number | null>(null);
@@ -347,6 +405,27 @@ export function usePulseStore() {
   const activeTableCount = useMemo(
     () => currentState.tables.filter((t) => t.status !== 'available' || t.lines.length > 0).length,
     [currentState.tables]
+  );
+
+  const fireCodeCapacity = useMemo(
+    () => computeFireCodeCapacity(currentState.tables),
+    [currentState.tables]
+  );
+
+  const darcyResult = useMemo(() => evaluateDarcyEspresso(darcyInput), [darcyInput]);
+  const newsvendorResult = useMemo(
+    () => evaluateNewsvendorPastryPar(newsvendorInput),
+    [newsvendorInput]
+  );
+  const exactErlangResult = useMemo(
+    () =>
+      evaluateExactErlangC({
+        lambdaPerHour: queueOrdersPerHour * BARISTA_ORDER_SHARE * (rushActive ? 1.45 : 1.0),
+        muPerHour: BARISTA_SERVICE_RATE_PER_HOUR,
+        servers: baristaCount,
+        slaMinutes: 7.0,
+      }),
+    [queueOrdersPerHour, rushActive, baristaCount]
   );
 
   const commitBranchMutation = useCallback(
@@ -1037,6 +1116,104 @@ export function usePulseStore() {
     [activeBranchId, commitBranchMutation, language, selectedTableId, showToast]
   );
 
+  const moveTableOnFloorplan = useCallback(
+    (tableId: string, floorX: number, floorZ: number): FloorplanMutationResult => {
+      const state = branchStatesRef.current[activeBranchId];
+      const result = moveFloorplanTable(state.tables, tableId, floorX, floorZ);
+      if (!result.ok) return result;
+      commitBranchMutation(
+        (prev) => ({
+          ...prev,
+          tables: result.tables,
+        }),
+        { reason: 'FLOORPLAN_UPDATED' }
+      );
+      return result;
+    },
+    [activeBranchId, commitBranchMutation]
+  );
+
+  const acquireSeatLock = useCallback(
+    (tableId: string, guestName = 'Walk-in VIP', partySize = 2, terminalId = 'POS-BAR-01') => {
+      const res = acquireTableSeatLock(tableLocks, {
+        branchId: activeBranchId,
+        tableId,
+        terminalId,
+        guestName,
+        partySize,
+        nowMs: Date.now(),
+      });
+      setTableLocks(res.locksByTable);
+      if (!res.ok) {
+        setLastLockConflict(res);
+        showToast(
+          'rose',
+          `HTTP 409 · ${res.code}`,
+          language === 'vi' ? res.messageVi : res.messageEn
+        );
+      } else {
+        setLastLockConflict(null);
+        showToast(
+          'emerald',
+          `${res.lock.lockId} · ${tableId}`,
+          language === 'vi' ? res.messageVi : res.messageEn
+        );
+      }
+      return res;
+    },
+    [activeBranchId, language, showToast, tableLocks]
+  );
+
+  const simulateContending409Lock = useCallback(
+    (tableId: string) => {
+      let currentLocks = tableLocks;
+      if (!currentLocks[tableId]) {
+        const seed = acquireTableSeatLock(currentLocks, {
+          branchId: activeBranchId,
+          tableId,
+          terminalId: 'POS-BAR-01',
+          guestName: 'VIP Booth Hold',
+          partySize: 2,
+          nowMs: Date.now(),
+        });
+        currentLocks = seed.locksByTable;
+      }
+      const conflict = acquireTableSeatLock(currentLocks, {
+        branchId: activeBranchId,
+        tableId,
+        terminalId: 'HOST-IPAD-02',
+        guestName: 'Contending Party',
+        partySize: 4,
+        nowMs: Date.now() + 2000,
+      });
+      setTableLocks(conflict.locksByTable);
+      setLastLockConflict(conflict);
+      showToast(
+        'rose',
+        `HTTP 409 CONFLICT · ${tableId}`,
+        language === 'vi' ? conflict.messageVi : conflict.messageEn
+      );
+      return conflict;
+    },
+    [activeBranchId, language, showToast, tableLocks]
+  );
+
+  const releaseSeatLock = useCallback(
+    (tableId: string) => {
+      const res = releaseTableSeatLock(tableLocks, tableId);
+      setTableLocks(res.locksByTable);
+      setLastLockConflict(null);
+      if (res.released) {
+        showToast(
+          'sky',
+          language === 'vi' ? `Đã mở khóa chỗ ${tableId}` : `Released seat lock on ${tableId}`
+        );
+      }
+      return res;
+    },
+    [language, showToast, tableLocks]
+  );
+
   const restockIngredient = useCallback(
     (ingredientId: string) => {
       commitBranchMutation(
@@ -1401,8 +1578,33 @@ export function usePulseStore() {
     submitTableQrOrder,
     addTableToFloorplan,
     updateTableInFloorplan,
+    moveTableOnFloorplan,
     reorderTableInFloorplan,
     removeTableFromFloorplan,
+    fireCodeCapacity,
+    diurnalHour,
+    setDiurnalHour,
+    cameraMode,
+    setCameraMode,
+    baristaCount,
+    setBaristaCount,
+    rushActive,
+    setRushActive,
+    queueOrdersPerHour,
+    setQueueOrdersPerHour,
+    exactErlangResult,
+    darcyInput,
+    setDarcyInput,
+    darcyResult,
+    newsvendorInput,
+    setNewsvendorInput,
+    newsvendorResult,
+    tableLocks,
+    lastLockConflict,
+    acquireSeatLock,
+    simulateContending409Lock,
+    releaseSeatLock,
+    apiTransportMode,
     restockIngredient,
     restockAllLowStock,
     fireQuickOrderFromRoastery,

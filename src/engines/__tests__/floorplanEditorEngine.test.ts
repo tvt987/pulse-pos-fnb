@@ -20,21 +20,21 @@ describe('floorplanEditorEngine — Interactive Floorplan Table Designer', () =>
   it('auto-generates next sequential table code beyond highest dine-in table', () => {
     const tables = getSeedTables();
     const next = generateNextTableIdentity(tables);
-    expect(next.code).toBe('T09');
-    expect(next.label.en).toBe('Table 09');
-    expect(next.label.vi).toBe('Bàn 09');
+    expect(next.code).toBe('T13');
+    expect(next.label.en).toBe('Table 13');
+    expect(next.label.vi).toBe('Bàn 13');
   });
 
   it('adds a new dine-in table with zone and capacity (2-10) before service channels', () => {
     const tables = getSeedTables();
     const res = addFloorplanTable(tables, {
-      code: 'T09',
+      code: 'T13',
       zoneKey: 'vip',
       seats: 8,
     });
 
     expect(res.ok).toBe(true);
-    expect(res.affectedTable?.code).toBe('T09');
+    expect(res.affectedTable?.code).toBe('T13');
     expect(res.affectedTable?.zone).toEqual(FLOORPLAN_ZONE_MAP.vip.label);
     expect(res.affectedTable?.seats).toBe(8);
     expect(res.affectedTable?.status).toBe('available');
@@ -43,7 +43,7 @@ describe('floorplanEditorEngine — Interactive Floorplan Table Designer', () =>
     // Service channels remain anchored at the tail
     const lastTwo = res.tables.slice(-2).map((t) => t.id);
     expect(lastTwo).toEqual(['TAKEAWAY', 'DELIVERY']);
-    expect(res.tables[res.tables.length - 3].id).toBe('T09');
+    expect(res.tables[res.tables.length - 3].id).toBe('T13');
   });
 
   it('rejects duplicate table codes and seating capacities outside 2..10', () => {

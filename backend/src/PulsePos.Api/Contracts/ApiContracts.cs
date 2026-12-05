@@ -59,3 +59,29 @@ public sealed record ApiErrorDto(
     string ErrorCode,
     string Message
 );
+
+public sealed record AcquireTableLockRequestDto(
+    string TerminalId,
+    string GuestName = "Walk-in Guest",
+    int PartySize = 2,
+    int? ExpectedVersion = null,
+    int TtlSeconds = 900
+);
+
+public sealed record TableSeatLockDto(
+    string LockId,
+    string TableId,
+    string BranchId,
+    string HolderTerminal,
+    string GuestName,
+    int PartySize,
+    int Version,
+    DateTimeOffset AcquiredAtUtc,
+    DateTimeOffset ExpiresAtUtc
+);
+
+public sealed record TableLockConflictResponseDto(
+    string ErrorCode,
+    string Message,
+    TableSeatLockDto ActiveLock
+);

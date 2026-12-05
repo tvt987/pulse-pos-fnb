@@ -18,6 +18,8 @@ public sealed class PosBranchStore
             new(StringComparer.Ordinal);
         public Dictionary<string, KdsTicket> Tickets { get; } =
             new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, TableSeatLockDto> TableLocks { get; } =
+            new(StringComparer.OrdinalIgnoreCase);
     }
 
     private readonly ConcurrentDictionary<string, BranchRuntimeState> _branches =
@@ -248,6 +250,108 @@ public sealed class PosBranchStore
                 PurchaseOrder: po,
                 InventorySnapshot: snapshot,
                 ActiveRestockAlertCount: po.TotalLines);
+        }
+    }
+
+    public sealed record TableLockOperationResult(
+        int StatusCode,
+        TableSeatLockDto? Lock = null,
+        TableLockConflictResponseDto? Conflict = null,
+        ApiErrorDto? Error = null
+    );
+
+    public TableLockOperationResult AcquireTableLock(
+        string branchId,
+        string tableId,
+        AcquireTableLockRequestDto request)
+    {
+        if (!_branches.TryGetValue(branchId, out var branchState))
+        {
+            return new TableLockOperationResult(
+                StatusCodes.Status404NotFound,
+                Error: new ApiErrorDto("BRANCH_NOT_FOUND", $"Branch '{branchId}' does not exist."));
+        }
+
+        string normalizedTable = string.IsNullOrWhiteSpace(tableId) ? "T01" : tableId.Trim().ToUpperInvariant();
+        string terminal = string.IsNullOrWhiteSpace(request.TerminalId) ? "POS-MAIN" : request.TerminalId.Trim();
+        int ttlSec = Math.Clamp(request.TtlSeconds > 0 ? request.TtlSeconds : 900, 60, 3600);
+        int partySize = Math.Clamp(request.PartySize > 0 ? request.PartySize : 2, 1, 10);
+
+        lock (branchState.SyncLock)
+        {
+            var now = _timeProvider.GetUtcNow();
+            if (branchState.TableLocks.TryGetValue(normalizedTable, out var existing) &&
+                existing.ExpiresAtUtc <= now)
+            {
+                branchState.TableLocks.Remove(normalizedTable);
+                existing = null;
+            }
+
+            if (existing is not null &&
+                !string.Equals(existing.HolderTerminal, terminal, StringComparison.OrdinalIgnoreCase))
+            {
+                return new TableLockOperationResult(
+                    StatusCodes.Status409Conflict,
+                    Conflict: new TableLockConflictResponseDto(
+                        ErrorCode: "TABLE_SEAT_LOCKED",
+                        Message: $"Table '{normalizedTable}' is currently locked by terminal '{existing.HolderTerminal}'.",
+                        ActiveLock: existing));
+            }
+
+            int currentVersion = existing?.Version ?? 0;
+            if (request.ExpectedVersion.HasValue && request.ExpectedVersion.Value != currentVersion)
+            {
+                var placeholder = existing ?? new TableSeatLockDto(
+                    "none", normalizedTable, branchState.Profile.BranchId, "", "", 0, currentVersion, now, now);
+                return new TableLockOperationResult(
+                    StatusCodes.Status409Conflict,
+                    Conflict: new TableLockConflictResponseDto(
+                        ErrorCode: "VERSION_CONFLICT",
+                        Message: $"Optimistic lock version mismatch: expected v{request.ExpectedVersion.Value}, actual v{currentVersion}.",
+                        ActiveLock: placeholder));
+            }
+
+            int nextVersion = currentVersion + 1;
+            var nextLock = new TableSeatLockDto(
+                LockId: $"LK-{normalizedTable}-V{nextVersion}",
+                TableId: normalizedTable,
+                BranchId: branchState.Profile.BranchId,
+                HolderTerminal: terminal,
+                GuestName: string.IsNullOrWhiteSpace(request.GuestName) ? "Walk-in Guest" : request.GuestName.Trim(),
+                PartySize: partySize,
+                Version: nextVersion,
+                AcquiredAtUtc: now,
+                ExpiresAtUtc: now.AddSeconds(ttlSec));
+
+            branchState.TableLocks[normalizedTable] = nextLock;
+
+            return new TableLockOperationResult(
+                StatusCodes.Status200OK,
+                Lock: nextLock);
+        }
+    }
+
+    public int ReleaseTableLock(string branchId, string tableId, string? terminalId = null)
+    {
+        if (!_branches.TryGetValue(branchId, out var branchState))
+        {
+            return StatusCodes.Status404NotFound;
+        }
+
+        string normalizedTable = string.IsNullOrWhiteSpace(tableId) ? "T01" : tableId.Trim().ToUpperInvariant();
+        lock (branchState.SyncLock)
+        {
+            if (!branchState.TableLocks.TryGetValue(normalizedTable, out var existing))
+            {
+                return StatusCodes.Status404NotFound;
+            }
+            if (!string.IsNullOrWhiteSpace(terminalId) &&
+                !string.Equals(existing.HolderTerminal, terminalId.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return StatusCodes.Status409Conflict;
+            }
+            branchState.TableLocks.Remove(normalizedTable);
+            return StatusCodes.Status200OK;
         }
     }
 }
