@@ -283,6 +283,7 @@ export function RoasteryFloor3DStage({
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
     controls.enablePan = true;
+    controls.enableZoom = false;
     controls.minDistance = 3.8;
     controls.maxDistance = 19.5;
     controls.minPolarAngle = 0.18;
@@ -530,7 +531,20 @@ export function RoasteryFloor3DStage({
     dom.addEventListener('pointermove', handlePointerMove);
     dom.addEventListener('pointerleave', handlePointerLeave);
     dom.addEventListener('pointerdown', handlePointerDown);
+    const wheelZoomOffset = new THREE.Vector3();
+    const handleWheel = (e: WheelEvent): void => {
+      if (!(e.ctrlKey || e.metaKey || e.altKey)) return;
+      e.preventDefault();
+      cameraTransitioning = false;
+      wheelZoomOffset.copy(camera.position).sub(controls.target);
+      const curDist = wheelZoomOffset.length();
+      const nextDist = THREE.MathUtils.clamp(curDist * (1 + e.deltaY * 0.0012), controls.minDistance, controls.maxDistance);
+      wheelZoomOffset.setLength(nextDist);
+      camera.position.copy(controls.target).add(wheelZoomOffset);
+    };
+
     dom.addEventListener('pointerup', handlePointerUp);
+    dom.addEventListener('wheel', handleWheel, { passive: false });
 
     // Callout throttling state (prevents unneeded React re-renders)
     let calloutAccum = 0;
@@ -711,6 +725,7 @@ export function RoasteryFloor3DStage({
       dom.removeEventListener('pointerleave', handlePointerLeave);
       dom.removeEventListener('pointerdown', handlePointerDown);
       dom.removeEventListener('pointerup', handlePointerUp);
+      dom.removeEventListener('wheel', handleWheel);
       controls.dispose();
       diurnalPmrem.dispose();
       runtime.dispose();
