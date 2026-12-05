@@ -346,7 +346,7 @@ export function PosWorkspace({
                   className="relative aspect-[4/3] w-full cursor-pointer overflow-hidden"
                   style={{ backgroundColor: 'var(--bg-inset)' }}
                 >
-                  <img
+                  <img loading="lazy"
                     src={item.image}
                     alt={item.name[language]}
                     decoding="async"

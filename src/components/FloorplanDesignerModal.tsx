@@ -137,7 +137,7 @@ export function FloorplanDesignerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-[2px] sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3-[2px] sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label={d.title}

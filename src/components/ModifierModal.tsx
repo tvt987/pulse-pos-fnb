@@ -86,7 +86,7 @@ export function ModifierModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#231915]/55 p-3 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#231915]/55 p-3-[3px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -107,7 +107,7 @@ export function ModifierModal({
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <div className="flex items-center gap-3">
-            <img
+            <img loading="lazy"
               src={item.image}
               alt={item.name[language]}
               decoding="async"

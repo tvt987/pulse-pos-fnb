@@ -145,7 +145,7 @@ export function TableQrSimulatorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#231915]/55 p-2.5 backdrop-blur-[3px] sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#231915]/55 p-2.5-[3px] sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -494,7 +494,7 @@ export function TableQrSimulatorModal({
                           }}
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <img
+                            <img loading="lazy"
                               src={item.image}
                               alt={item.name[language]}
                               decoding="async"

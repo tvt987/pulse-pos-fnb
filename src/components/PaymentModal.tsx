@@ -138,7 +138,7 @@ export function PaymentModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#231915]/55 p-3 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#231915]/55 p-3-[3px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -309,7 +309,7 @@ export function PaymentModal({
                 </div>
 
                 {qrMode === 'live' && !liveImgError ? (
-                  <img
+                  <img loading="lazy"
                     src={liveVietQrUrl}
                     alt={`Live Techcombank VietQR ${orderCode}`}
                     decoding="async"

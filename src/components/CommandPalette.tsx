@@ -94,7 +94,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[#231915]/50 px-3 pt-16 backdrop-blur-[3px] sm:pt-24"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-[#231915]/50 px-3 pt-16-[3px] sm:pt-24"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -169,7 +169,7 @@ export function CommandPalette({
                         style={{ backgroundColor: 'var(--bg-elevated)' }}
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <img
+                          <img loading="lazy"
                             src={item.image}
                             alt={item.name[language]}
                             decoding="async"

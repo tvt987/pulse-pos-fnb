@@ -27,7 +27,7 @@ export function StudioShortcutLegend({
         role="dialog"
         aria-label={isVi ? 'Phím tắt điều khiển Studio' : 'Studio Keyboard Shortcuts'}
         data-testid="studio-shortcut-dialog"
-        className="pulse-panel w-[285px] max-w-[calc(100vw-24px)] rounded-2xl border p-3.5 backdrop-blur-md"
+        className="pulse-panel w-[285px] max-w-[calc(100vw-24px)] rounded-2xl border p-3.5"
         style={{
           borderColor: 'var(--border-strong)',
           backgroundColor: 'var(--bg-surface)',
