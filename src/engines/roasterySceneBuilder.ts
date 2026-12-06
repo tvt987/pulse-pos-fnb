@@ -118,30 +118,30 @@ function createBeveledSlabGeo(
 
 function createWallSignCanvasTexture(registry: DisposableRegistry): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 192;
+  canvas.width = 480;
+  canvas.height = 96;
   const ctx = canvas.getContext('2d')!;
 
   ctx.fillStyle = '#1b130f';
-  ctx.fillRect(0, 0, 1024, 192);
+  ctx.fillRect(0, 0, 480, 96);
 
   // Double brushed-brass hairline architectural border
   ctx.strokeStyle = '#d4a66a';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(12, 12, 1000, 168);
+  ctx.lineWidth = 2;
+  ctx.strokeRect(6, 6, 468, 84);
   ctx.strokeStyle = 'rgba(212, 166, 106, 0.35)';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(22, 22, 980, 148);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(11, 11, 458, 74);
 
   ctx.fillStyle = '#f8efe3';
-  ctx.font = '700 58px Georgia, serif';
+  ctx.font = '700 27px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('PULSE ROASTERY  ·  SAIGON', 512, 80);
+  ctx.fillText('PULSE ROASTERY  ·  SAIGON', 240, 40);
 
   ctx.fillStyle = '#d8a66c';
-  ctx.font = '600 22px monospace';
-  ctx.fillText('ITALIAN-SAIGON SPECIALTY ESPRESSO BAR  ·  LIVE KDS & DRUM ROASTER', 512, 138);
+  ctx.font = '600 10.5px monospace';
+  ctx.fillText('ITALIAN-SAIGON SPECIALTY ESPRESSO BAR  ·  LIVE KDS & DRUM ROASTER', 240, 69);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -274,32 +274,32 @@ export function buildRoasteryFlagshipScene(params: {
   // =========================================================================
   // 1. PROCEDURAL PBR FOUNDRY STACKS (16+ Live PBR Maps -> zero flat plastic)
   // =========================================================================
-  const herringboneOak = createHerringboneOakPbr({ size: 512, repeatX: 5.5, repeatY: 4.0, registry });
-  const travertine = createItalianTravertinePbr({ size: 512, repeatX: 3.0, repeatY: 2.0, registry });
-  const terracotta = createTerracottaMasonryPbr({ size: 512, repeatX: 3.5, repeatY: 2.0, registry });
+  const herringboneOak = createHerringboneOakPbr({ size: 256, repeatX: 5.5, repeatY: 4.0, registry });
+  const travertine = createItalianTravertinePbr({ size: 256, repeatX: 3.0, repeatY: 2.0, registry });
+  const terracotta = createTerracottaMasonryPbr({ size: 256, repeatX: 3.5, repeatY: 2.0, registry });
   const walnutSlat = createArchitecturalWoodPbr({
     preset: 'walnut-slat',
-    size: 512,
+    size: 256,
     repeatX: 2.0,
     repeatY: 2.0,
     registry,
   });
   const smokedOak = createArchitecturalWoodPbr({
     preset: 'smoked-oak',
-    size: 512,
+    size: 256,
     repeatX: 1.5,
     repeatY: 1.5,
     registry,
   });
   const brushedBrass = createBrushedMetalPbr({
     preset: 'champagne-gold',
-    size: 512,
+    size: 256,
     flutedRibs: 0,
     registry,
   });
   const flutedBronze = createBrushedMetalPbr({
     preset: 'fluted-bronze',
-    size: 512,
+    size: 256,
     flutedRibs: 28,
     repeatX: 3.5,
     repeatY: 1.0,
@@ -312,7 +312,7 @@ export function buildRoasteryFlagshipScene(params: {
     registry,
   });
   const cognacLeather = createCognacLeatherPbr({ size: 256, repeatX: 2.0, repeatY: 1.0, registry });
-  const calacattaMarble = createCalacattaMarblePbr({ size: 512, repeatX: 2.4, repeatY: 1.0, registry });
+  const calacattaMarble = createCalacattaMarblePbr({ size: 256, repeatX: 2.4, repeatY: 1.0, registry });
   const fiddleLeafTex = createBotanicalLeafCardTexture('fiddle-leaf', registry);
   const oliveLeafTex = createBotanicalLeafCardTexture('olive', registry);
   const wallSignTex = createWallSignCanvasTexture(registry);
@@ -1137,7 +1137,7 @@ export function buildRoasteryFlagshipScene(params: {
 
   // Live Glowing Angled KDS Pass Monitor on Espresso Bar Right Flank
   const kdsCanvas = document.createElement('canvas');
-  kdsCanvas.width = 512;
+  kdsCanvas.width = 384;
   kdsCanvas.height = 256;
   const kdsTexture = registry.track(new THREE.CanvasTexture(kdsCanvas));
   kdsTexture.colorSpace = THREE.SRGBColorSpace;

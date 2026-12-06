@@ -1,3 +1,4 @@
+import { memo, startTransition } from 'react';
 import type { Currency, Language } from '../types/pos';
 import { formatMoney } from '../engines/pricingEngine';
 import type {
@@ -17,7 +18,7 @@ interface QueueLabPanelProps {
   exactErlangResult: ExactErlangCResult;
 }
 
-export function QueueLabPanel({
+export const QueueLabPanel = memo(function QueueLabPanel({
   language,
   baristaCount,
   onBaristaCountChange,
@@ -68,7 +69,10 @@ export function QueueLabPanel({
               step={1}
               value={queueOrdersPerHour}
               data-testid="erlang-lambda-slider"
-              onChange={(e) => onQueueOrdersPerHourChange(Number(e.target.value))}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                startTransition(() => onQueueOrdersPerHourChange(v));
+              }}
               className="mt-1 w-full accent-[#c85a32]"
             />
           </label>
@@ -149,7 +153,7 @@ export function QueueLabPanel({
       </div>
     </div>
   );
-}
+});
 
 interface BrewAndNewsvendorPanelProps {
   language: Language;
@@ -162,7 +166,7 @@ interface BrewAndNewsvendorPanelProps {
   newsvendorResult: NewsvendorPastryResult;
 }
 
-export function BrewAndNewsvendorPanel({
+export const BrewAndNewsvendorPanel = memo(function BrewAndNewsvendorPanel({
   language,
   currency,
   darcyInput,
@@ -369,4 +373,4 @@ export function BrewAndNewsvendorPanel({
       </div>
     </div>
   );
-}
+});

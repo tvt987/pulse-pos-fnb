@@ -59,7 +59,7 @@ export interface PbrTextureStack {
 }
 
 export interface PbrGeneratorOptions {
-  readonly size?: 256 | 512 | 1024;
+  readonly size?: 128 | 256 | 512 | 1024;
   readonly seed?: number;
   readonly repeatX?: number;
   readonly repeatY?: number;
@@ -198,7 +198,7 @@ function buildNormalBufferFromHeight(
   const sample = (x: number, y: number): number => {
     const wx = isPow2 ? x & mask : ((x % size) + size) % size;
     const wy = isPow2 ? y & mask : ((y % size) + size) % size;
-    return height[wy * size + wx];
+    return height[wy * size + wx] ?? 0;
   };
 
   for (let y = 0; y < size; y++) {
@@ -312,7 +312,7 @@ function finalizePbrStack(
 // 1. Honed Italian Travertine (ArchViz Luxury Facades, Podiums, Interiors)
 // ---------------------------------------------------------------------------
 export function createItalianTravertinePbr(options: PbrGeneratorOptions = {}): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 101;
   const albedo = createRgbaBuffer(size);
   const rough = createRgbaBuffer(size);
@@ -370,7 +370,7 @@ export function createItalianTravertinePbr(options: PbrGeneratorOptions = {}): P
 // 2. Board-Formed Architectural Concrete (Brutalist/Structural Podiums & Bridges)
 // ---------------------------------------------------------------------------
 export function createArchitecturalConcretePbr(options: PbrGeneratorOptions = {}): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 202;
   const albedo = createRgbaBuffer(size);
   const rough = createRgbaBuffer(size);
@@ -433,7 +433,7 @@ export interface BrushedMetalOptions extends PbrGeneratorOptions {
 }
 
 export function createBrushedMetalPbr(options: BrushedMetalOptions = {}): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 303;
   const preset = options.preset ?? 'fluted-bronze';
   const flutedRibs = options.flutedRibs ?? (preset === 'fluted-bronze' ? 24 : 0);
@@ -509,7 +509,7 @@ export interface CurtainWallOptions extends PbrGeneratorOptions {
 }
 
 export function createCurtainWallMullionPbr(options: CurtainWallOptions = {}): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 404;
   const cols = options.cols ?? 4;
   const rows = options.rows ?? 4;
@@ -640,7 +640,7 @@ export interface ForgedCarbonOptions extends PbrGeneratorOptions {
 }
 
 export function createForgedCarbonPbr(options: ForgedCarbonOptions = {}): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 505;
   const pattern = options.pattern ?? 'forged';
   const albedo = createRgbaBuffer(size);
@@ -720,7 +720,7 @@ export interface ArchitecturalWoodOptions extends PbrGeneratorOptions {
 export function createArchitecturalWoodPbr(
   options: ArchitecturalWoodOptions = {},
 ): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 606;
   const preset = options.preset ?? 'smoked-oak';
   const planks = options.planks ?? 6;
@@ -786,7 +786,7 @@ export interface OpticalBreadboardOptions extends PbrGeneratorOptions {
 export function createOpticalBreadboardPbr(
   options: OpticalBreadboardOptions = {},
 ): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 707;
   const holes = options.holesPerTile ?? 8;
 
@@ -866,7 +866,7 @@ export interface CopperPcbOptions extends PbrGeneratorOptions {
 }
 
 export function createCopperPcbPbr(options: CopperPcbOptions = {}): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 808;
   const maskTone = options.solderMask ?? 'obsidian';
   const maskRgb: readonly [number, number, number] =
@@ -978,7 +978,7 @@ export interface TerrainPbrOptions extends PbrGeneratorOptions {
 }
 
 export function createTerrainHeightSplatPbr(options: TerrainPbrOptions = {}): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 909;
   const biome = options.biome ?? 'alpine-fjord';
 
@@ -1005,12 +1005,12 @@ export function createTerrainHeightSplatPbr(options: TerrainPbrOptions = {}): Pb
   const sampleH = (x: number, y: number): number => {
     const wx = isPow2 ? x & mask : ((x % size) + size) % size;
     const wy = isPow2 ? y & mask : ((y % size) + size) % size;
-    return height[wy * size + wx];
+    return height[wy * size + wx] ?? 0;
   };
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const h = height[y * size + x];
+      const h = height[y * size + x] ?? 0;
       const gx = (sampleH(x + 1, y) - sampleH(x - 1, y)) * size * 0.18;
       const gy = (sampleH(x, y + 1) - sampleH(x, y - 1)) * size * 0.18;
       const slope = clamp01(Math.hypot(gx, gy) * 1.4);

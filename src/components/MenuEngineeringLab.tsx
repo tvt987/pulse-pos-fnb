@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useDeferredValue, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -232,7 +232,7 @@ const QUADRANT_STYLE: Record<
   },
 };
 
-export function MenuEngineeringLab({
+export const MenuEngineeringLab = memo(function MenuEngineeringLab({
   language,
   currency,
   branch,
@@ -240,6 +240,7 @@ export function MenuEngineeringLab({
 }: MenuEngineeringLabProps) {
   const copy = LAB_COPY[language];
   const [inflationPct, setInflationPct] = useState<number>(0);
+  const deferredInflationPct = useDeferredValue(inflationPct);
   const [applyRepricing, setApplyRepricing] = useState<boolean>(false);
   const [scope, setScope] = useState<MenuEngineeringScope>('all');
   const [selectedId, setSelectedId] = useState<string>('item-velvet-latte');
@@ -248,12 +249,12 @@ export function MenuEngineeringLab({
     () =>
       calculateMenuEngineering({
         branchId: branch.id,
-        supplierInflationPercent: inflationPct,
+        supplierInflationPercent: deferredInflationPct,
         applyDynamicRepricing: applyRepricing,
         scope,
         paidOrders,
       }),
-    [branch.id, inflationPct, applyRepricing, scope, paidOrders]
+    [branch.id, deferredInflationPct, applyRepricing, scope, paidOrders]
   );
 
   // Also compute un-repriced baseline at current inflation so SVG can render upward repricing lift vectors
@@ -262,13 +263,13 @@ export function MenuEngineeringLab({
       applyRepricing
         ? calculateMenuEngineering({
             branchId: branch.id,
-            supplierInflationPercent: inflationPct,
+            supplierInflationPercent: deferredInflationPct,
             applyDynamicRepricing: false,
             scope,
             paidOrders,
           })
         : null,
-    [applyRepricing, branch.id, inflationPct, scope, paidOrders]
+    [applyRepricing, branch.id, deferredInflationPct, scope, paidOrders]
   );
 
   const selectedPoint =
@@ -1483,4 +1484,4 @@ export function MenuEngineeringLab({
       </section>
     </div>
   );
-}
+});

@@ -186,7 +186,7 @@ function buildStack(
 // ---------------------------------------------------------------------------
 
 export function createHerringboneOakPbr(options: PbrGeneratorOptions = {}): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 911;
   const albedo = allocRgba(size);
   const rough = allocRgba(size);
@@ -258,7 +258,7 @@ export function createHerringboneOakPbr(options: PbrGeneratorOptions = {}): PbrT
 // ---------------------------------------------------------------------------
 
 export function createTerracottaMasonryPbr(options: PbrGeneratorOptions = {}): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 922;
   const albedo = allocRgba(size);
   const rough = allocRgba(size);
@@ -372,7 +372,7 @@ export function createCognacLeatherPbr(options: PbrGeneratorOptions = {}): PbrTe
 // ---------------------------------------------------------------------------
 
 export function createCalacattaMarblePbr(options: PbrGeneratorOptions = {}): PbrTextureStack {
-  const size = options.size ?? 512;
+  const size = options.size ?? 256;
   const seed = options.seed ?? 944;
   const albedo = allocRgba(size);
   const rough = allocRgba(size);

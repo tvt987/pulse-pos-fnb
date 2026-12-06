@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
@@ -112,7 +112,7 @@ function formatShiftClock(hours: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-export function RoasteryFloor3DStage({
+export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
   language,
   currency,
   tables,
@@ -141,13 +141,31 @@ export function RoasteryFloor3DStage({
 }: RoasteryFloor3DStageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [paused, setPaused] = useState(false);
-  const [hoveredTableId, setHoveredTableId] = useState<string | null>(null);
+  const [localDiurnalHour, setLocalDiurnalHour] = useState(diurnalHour);
   const [calloutPins, setCalloutPins] = useState<ProjectedCalloutPin[]>([]);
   const [renderTierLabel, setRenderTierLabel] = useState<string>('3D');
+
+  useEffect(() => {
+    setLocalDiurnalHour(diurnalHour);
+  }, [diurnalHour]);
 
   const tableNodes = useMemo(
     () => deriveRoasteryTables(tables, kdsTickets, nowMs, rushActive, utilizationPct),
     [tables, kdsTickets, nowMs, rushActive, utilizationPct],
+  );
+
+  const tableCoordsSig = useMemo(
+    () => tableNodes.map((n) => `${n.id}:${n.position.x.toFixed(2)}:${n.position.z.toFixed(2)}:${n.rotationY.toFixed(2)}`).join('|'),
+    [tableNodes],
+  );
+
+  const tableVisualSig = useMemo(
+    () =>
+      `${selectedTableId}|` +
+      tableNodes
+        .map((n) => `${n.id}:${n.position.x.toFixed(2)}:${n.position.z.toFixed(2)}:${n.rotationY.toFixed(2)}:${n.state}:${n.glowColorHex}:${n.activeItemCount > 0 ? 1 : 0}`)
+        .join('|'),
+    [tableNodes, selectedTableId],
   );
 
   const pastryStock = useMemo(
@@ -164,9 +182,9 @@ export function RoasteryFloor3DStage({
   const liveRef = useRef({
     tableNodes,
     selectedTableId,
-    hoveredTableId,
+    hoveredTableId: null as string | null,
     kdsTickets,
-    diurnalHour,
+    diurnalHour: localDiurnalHour,
     cameraMode,
     baristaCount,
     rushActive,
@@ -186,9 +204,8 @@ export function RoasteryFloor3DStage({
 
   liveRef.current.tableNodes = tableNodes;
   liveRef.current.selectedTableId = selectedTableId;
-  liveRef.current.hoveredTableId = hoveredTableId;
   liveRef.current.kdsTickets = kdsTickets;
-  liveRef.current.diurnalHour = diurnalHour;
+  liveRef.current.diurnalHour = localDiurnalHour;
   liveRef.current.cameraMode = cameraMode;
   liveRef.current.baristaCount = baristaCount;
   liveRef.current.rushActive = rushActive;
@@ -206,21 +223,37 @@ export function RoasteryFloor3DStage({
     launchArc: (tableId: string, colorHex?: string) => void;
     snapCamera: (mode: CameraMode) => void;
     invalidateShadows: () => void;
-    syncTableMeshes: () => void;
+    requestImmediateFrame: () => void;
+    syncTableMeshes: (coordsChanged: boolean) => void;
     redrawKds: (flash?: number) => void;
   } | null>(null);
 
   // Trigger camera glide whenever cameraMode prop changes
   useEffect(() => {
     stageApiRef.current?.snapCamera(cameraMode);
+    stageApiRef.current?.requestImmediateFrame();
   }, [cameraMode]);
 
-  // Sync 3D InstancedMesh tables live whenever floorplan tables, coordinates or selection change
+  const prevCoordsSigRef = useRef(tableCoordsSig);
+  // Sync 3D InstancedMesh tables ONLY when floorplan coordinates, visual state, or selection actually change
   useEffect(() => {
-    stageApiRef.current?.syncTableMeshes();
-  }, [tableNodes, selectedTableId]);
+    const coordsChanged = prevCoordsSigRef.current !== tableCoordsSig;
+    prevCoordsSigRef.current = tableCoordsSig;
+    stageApiRef.current?.syncTableMeshes(coordsChanged);
+  }, [tableVisualSig, tableCoordsSig]);
 
-  // Refresh KDS canvas & launch brass-amber ticket arc whenever new tickets arrive
+  // Refresh KDS canvas & launch brass-amber ticket arc whenever KDS readout or tickets change
+  const kdsVisualSig = useMemo(
+    () =>
+      `${Math.round(utilizationPct)}:${Math.round(waitTimeSec)}:${extractionBar.toFixed(1)}:${rushActive ? 1 : 0}|` +
+      kdsTickets
+        .filter((t) => t.status !== 'served')
+        .slice(0, 3)
+        .map((t) => `${t.id}:${t.status}:${t.priority}`)
+        .join(','),
+    [kdsTickets, utilizationPct, waitTimeSec, extractionBar, rushActive],
+  );
+
   useEffect(() => {
     const prev = liveRef.current.prevTicketCount;
     if (kdsTickets.length > prev) {
@@ -233,12 +266,17 @@ export function RoasteryFloor3DStage({
       stageApiRef.current?.redrawKds(0);
     }
     liveRef.current.prevTicketCount = kdsTickets.length;
-  }, [kdsTickets, utilizationPct, waitTimeSec, extractionBar, rushActive]);
+  }, [kdsTickets.length, kdsVisualSig]);
 
-  // Invalidate SwiftShader shadow map cleanly when diurnal hour shifts
+  // Coalesce shadow map invalidation after diurnal hour settles (prevents rebaking shadow map on every slider tick!)
   useEffect(() => {
-    stageApiRef.current?.invalidateShadows();
-  }, [diurnalHour]);
+    stageApiRef.current?.requestImmediateFrame();
+    const timer = window.setTimeout(() => {
+      stageApiRef.current?.invalidateShadows();
+      stageApiRef.current?.requestImmediateFrame();
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [localDiurnalHour]);
 
   // Keyboard shortcuts (Space: pause, R: reset camera)
   useEffect(() => {
@@ -456,9 +494,12 @@ export function RoasteryFloor3DStage({
       launchArc,
       snapCamera,
       invalidateShadows: () => runtime.invalidateShadows(),
-      syncTableMeshes: () => {
+      requestImmediateFrame: () => runtime.requestImmediateFrame(),
+      syncTableMeshes: (coordsChanged: boolean) => {
         rig.syncTables(liveRef.current.tableNodes, liveRef.current.selectedTableId);
-        runtime.invalidateShadows();
+        if (coordsChanged) {
+          runtime.invalidateShadows();
+        }
       },
       redrawKds: (flash = 0) => {
         liveRef.current.kdsFlash = Math.max(liveRef.current.kdsFlash, flash);
@@ -475,14 +516,26 @@ export function RoasteryFloor3DStage({
       },
     };
 
-    // Direct 3D table raycasting (hover + click with drag guard)
+    // Direct 3D table raycasting (throttled <= 25Hz, skipped during orbit drag, cached rect, zero setState!)
     const dom = runtime.renderer.domElement;
     let downX = 0;
     let downY = 0;
+    let isPointerDown = false;
     let pointerInside = false;
+    let lastRaycastMs = 0;
+    let cachedRect: DOMRect | null = null;
+    let cachedRectMs = 0;
 
-    const pickTableAtClient = (clientX: number, clientY: number): string | null => {
-      const box = dom.getBoundingClientRect();
+    const getCanvasRect = (nowMs: number): DOMRect => {
+      if (!cachedRect || nowMs - cachedRectMs > 250) {
+        cachedRect = dom.getBoundingClientRect();
+        cachedRectMs = nowMs;
+      }
+      return cachedRect;
+    };
+
+    const pickTableAtClient = (clientX: number, clientY: number, nowMs: number): string | null => {
+      const box = getCanvasRect(nowMs);
       if (box.width < 2 || box.height < 2) return null;
       const ndcX = ((clientX - box.left) / box.width) * 2 - 1;
       const ndcY = -((clientY - box.top) / box.height) * 2 + 1;
@@ -497,31 +550,40 @@ export function RoasteryFloor3DStage({
 
     const handlePointerMove = (e: PointerEvent): void => {
       pointerInside = true;
-      const hitId = pickTableAtClient(e.clientX, e.clientY);
-      dom.style.cursor = hitId ? 'pointer' : 'grab';
+      if (isPointerDown) {
+        return;
+      }
+      const nowMs = performance.now();
+      if (nowMs - lastRaycastMs < 45) {
+        return;
+      }
+      lastRaycastMs = nowMs;
+      const hitId = pickTableAtClient(e.clientX, e.clientY, nowMs);
       if (hitId !== liveRef.current.hoveredTableId) {
         liveRef.current.hoveredTableId = hitId;
-        setHoveredTableId(hitId);
+        dom.style.cursor = hitId ? 'pointer' : 'grab';
       }
     };
 
     const handlePointerLeave = (): void => {
       pointerInside = false;
+      isPointerDown = false;
       dom.style.cursor = 'default';
-      if (liveRef.current.hoveredTableId !== null) {
-        liveRef.current.hoveredTableId = null;
-        setHoveredTableId(null);
-      }
+      liveRef.current.hoveredTableId = null;
     };
 
     const handlePointerDown = (e: PointerEvent): void => {
+      isPointerDown = true;
       downX = e.clientX;
       downY = e.clientY;
+      dom.style.cursor = 'grabbing';
     };
 
     const handlePointerUp = (e: PointerEvent): void => {
+      isPointerDown = false;
+      dom.style.cursor = liveRef.current.hoveredTableId ? 'pointer' : 'grab';
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) return;
-      const hitId = pickTableAtClient(e.clientX, e.clientY);
+      const hitId = pickTableAtClient(e.clientX, e.clientY, performance.now());
       if (hitId) {
         liveRef.current.onSelectTable(hitId);
         launchArc(hitId, '#f0b35a');
@@ -715,7 +777,8 @@ export function RoasteryFloor3DStage({
       }
     });
 
-    // Guarantee immediate first telemetry frame for fast deterministic capture
+    // Precompile shaders once & guarantee immediate first telemetry frame
+    runtime.precompileShaders();
     runtime.renderSingleFrame(0.016);
 
     return () => {
@@ -819,10 +882,9 @@ export function RoasteryFloor3DStage({
                   left: `${pin.cardX}px`,
                   top: `${pin.cardY}px`,
                   width: `${pin.widthPx}px`,
-                  backgroundColor: 'rgba(18, 13, 11, 0.88)',
+                  backgroundColor: 'rgba(18, 13, 11, 0.94)',
                   borderColor: 'rgba(212, 166, 106, 0.55)',
                   color: '#faf6f0',
-                  backdropFilter: 'blur(8px)',
                   boxShadow: '0 8px 20px rgba(0, 0, 0, 0.38)',
                 }}
               >
@@ -850,10 +912,9 @@ export function RoasteryFloor3DStage({
       <div
         className="pointer-events-auto absolute top-3 left-3 flex flex-wrap items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] sm:gap-2 sm:px-3"
         style={{
-          backgroundColor: 'rgba(18, 13, 11, 0.86)',
+          backgroundColor: 'rgba(18, 13, 11, 0.93)',
           borderColor: 'rgba(212, 166, 106, 0.34)',
           color: '#faf6f0',
-          backdropFilter: 'blur(10px)',
         }}
       >
         <span className="flex items-center gap-1.5 font-bold tracking-tight">
@@ -864,7 +925,7 @@ export function RoasteryFloor3DStage({
           <span>{isVi ? 'Xưởng Rang 3D' : 'Roastery Twin'}</span>
         </span>
         <span className="hidden text-[#9e8c7e] sm:inline">|</span>
-        <span className="hidden font-mono-num text-[#f3d5a5] sm:inline">{formatShiftClock(diurnalHour)}</span>
+        <span className="hidden font-mono-num text-[#f3d5a5] sm:inline">{formatShiftClock(localDiurnalHour)}</span>
         <span className="hidden text-[#cbb8a6] md:inline">{shiftLabel}</span>
         <span className="hidden text-[#9e8c7e] sm:inline">|</span>
         <span
@@ -888,10 +949,9 @@ export function RoasteryFloor3DStage({
       <div
         className="pointer-events-auto absolute top-3 right-3 flex items-center gap-1.5 rounded-xl border px-2 py-1 text-[11px]"
         style={{
-          backgroundColor: 'rgba(18, 13, 11, 0.86)',
+          backgroundColor: 'rgba(18, 13, 11, 0.93)',
           borderColor: 'rgba(212, 166, 106, 0.34)',
           color: '#faf6f0',
-          backdropFilter: 'blur(10px)',
         }}
       >
         <span className="hidden pl-1 text-[10px] font-semibold text-[#cbb8a6] sm:inline">
@@ -946,10 +1006,9 @@ export function RoasteryFloor3DStage({
       <div
         className="pointer-events-auto absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5"
         style={{
-          backgroundColor: 'rgba(18, 13, 11, 0.9)',
+          backgroundColor: 'rgba(18, 13, 11, 0.94)',
           borderColor: 'rgba(212, 166, 106, 0.36)',
           color: '#faf6f0',
-          backdropFilter: 'blur(10px)',
         }}
       >
         {/* Shift Diurnal Presets + Smooth Scrubber */}
@@ -957,10 +1016,15 @@ export function RoasteryFloor3DStage({
           <button
             type="button"
             data-testid="diurnal-preset-morning"
-            onClick={() => onDiurnalHourChange(9.5)}
-            className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-bold transition"
+            onClick={() => {
+              setLocalDiurnalHour(9.5);
+              liveRef.current.diurnalHour = 9.5;
+              stageApiRef.current?.requestImmediateFrame();
+              startTransition(() => onDiurnalHourChange(9.5));
+            }}
+            className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-bold transition-colors"
             style={{
-              backgroundColor: diurnalHour < 13 ? '#c85a32' : 'rgba(255,255,255,0.08)',
+              backgroundColor: localDiurnalHour < 13 ? '#c85a32' : 'rgba(255,255,255,0.08)',
               color: '#faf6f0',
             }}
           >
@@ -970,11 +1034,16 @@ export function RoasteryFloor3DStage({
           <button
             type="button"
             data-testid="diurnal-preset-golden"
-            onClick={() => onDiurnalHourChange(16.5)}
-            className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-bold transition"
+            onClick={() => {
+              setLocalDiurnalHour(16.5);
+              liveRef.current.diurnalHour = 16.5;
+              stageApiRef.current?.requestImmediateFrame();
+              startTransition(() => onDiurnalHourChange(16.5));
+            }}
+            className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-bold transition-colors"
             style={{
               backgroundColor:
-                diurnalHour >= 13 && diurnalHour < 18.5 ? '#c85a32' : 'rgba(255,255,255,0.08)',
+                localDiurnalHour >= 13 && localDiurnalHour < 18.5 ? '#c85a32' : 'rgba(255,255,255,0.08)',
               color: '#faf6f0',
             }}
           >
@@ -984,10 +1053,15 @@ export function RoasteryFloor3DStage({
           <button
             type="button"
             data-testid="diurnal-preset-evening"
-            onClick={() => onDiurnalHourChange(20.5)}
-            className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-bold transition"
+            onClick={() => {
+              setLocalDiurnalHour(20.5);
+              liveRef.current.diurnalHour = 20.5;
+              stageApiRef.current?.requestImmediateFrame();
+              startTransition(() => onDiurnalHourChange(20.5));
+            }}
+            className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-bold transition-colors"
             style={{
-              backgroundColor: diurnalHour >= 18.5 ? '#c85a32' : 'rgba(255,255,255,0.08)',
+              backgroundColor: localDiurnalHour >= 18.5 ? '#c85a32' : 'rgba(255,255,255,0.08)',
               color: '#faf6f0',
             }}
           >
@@ -999,9 +1073,15 @@ export function RoasteryFloor3DStage({
             min={6.5}
             max={22.5}
             step={0.25}
-            value={diurnalHour}
+            value={localDiurnalHour}
             aria-label={isVi ? 'Giờ ánh sáng ca làm' : 'Shift daylight hour'}
-            onChange={(e) => onDiurnalHourChange(Number(e.target.value))}
+            onChange={(e) => {
+              const nextHour = Number(e.target.value);
+              setLocalDiurnalHour(nextHour);
+              liveRef.current.diurnalHour = nextHour;
+              stageApiRef.current?.requestImmediateFrame();
+              startTransition(() => onDiurnalHourChange(nextHour));
+            }}
             className="ml-1 hidden w-20 accent-[#d4a66a] sm:block"
           />
         </div>
@@ -1087,4 +1167,4 @@ export function RoasteryFloor3DStage({
       </div>
     </section>
   );
-}
+});

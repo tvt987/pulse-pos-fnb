@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, startTransition, Suspense, useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Info, X } from 'lucide-react';
 import type { MenuItem, PaidOrderRecord, PaymentMethod, WorkspaceId } from './types/pos';
 import { I18N } from './data/i18n';
@@ -109,7 +109,7 @@ function RailSkeleton() {
 function WorkspaceSkeleton() {
   return (
     <div
-      className="pulse-panel flex min-h-[340px] items-center justify-center rounded-2xl p-8 text-xs font-bold"
+      className="pulse-panel flex min-h-[540px] items-center justify-center rounded-2xl p-8 text-xs font-bold"
       style={{ color: 'var(--text-muted)' }}
     >
       Loading workspace module...
@@ -174,10 +174,36 @@ export default function App() {
     document.documentElement.lang = store.language;
   }, [store.language]);
 
+  // Warm lazy workspace chunks during idle after hero paint so tab clicks resolve in <16ms
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void import('./components/KdsWorkspace');
+      void import('./components/MenuEngineeringLab');
+      void import('./components/KitchenQueueLab');
+      void import('./components/AnalyticsWorkspace');
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const anyModalOpen =
+    cmdOpen ||
+    floorplanOpen ||
+    tableQrOpen ||
+    splitOpen ||
+    paymentState.open ||
+    Boolean(modifierItem) ||
+    Boolean(receiptOrder);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('tvt:pause-bg-webgl', { detail: { paused: anyModalOpen } }));
+  }, [anyModalOpen]);
+
   const handleWorkspaceChange = useCallback(
     (ws: WorkspaceId) => {
-      store.setActiveWorkspace(ws);
-      setInspectorTab(WORKSPACE_TO_RAIL[ws]);
+      startTransition(() => {
+        store.setActiveWorkspace(ws);
+        setInspectorTab(WORKSPACE_TO_RAIL[ws]);
+      });
     },
     [store],
   );

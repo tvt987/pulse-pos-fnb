@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useDeferredValue, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -142,7 +142,7 @@ const QUEUE_COPY = {
   },
 } as const;
 
-export function KitchenQueueLab({
+export const KitchenQueueLab = memo(function KitchenQueueLab({
   language,
   currency,
   branch,
@@ -150,6 +150,7 @@ export function KitchenQueueLab({
 }: KitchenQueueLabProps) {
   const copy = QUEUE_COPY[language];
   const [ordersPerHour, setOrdersPerHour] = useState<number>(85);
+  const deferredOrdersPerHour = useDeferredValue(ordersPerHour);
   const [baristaCount, setBaristaCount] = useState<number>(2);
   const [kitchenCookCount, setKitchenCookCount] = useState<number>(2);
   const [hoveredSlotIdx, setHoveredSlotIdx] = useState<number>(3); // 08:45 peak
@@ -157,12 +158,12 @@ export function KitchenQueueLab({
   const sim = useMemo(
     () =>
       simulateKitchenQueue({
-        ordersPerHour,
+        ordersPerHour: deferredOrdersPerHour,
         baristaCount,
         kitchenCookCount,
         avgTicketVnd: avgTicketVnd > 40000 ? avgTicketVnd : 118000,
       }),
-    [ordersPerHour, baristaCount, kitchenCookCount, avgTicketVnd]
+    [deferredOrdersPerHour, baristaCount, kitchenCookCount, avgTicketVnd]
   );
 
   const isOptimalActive =
@@ -1203,4 +1204,4 @@ export function KitchenQueueLab({
       </div>
     </div>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   BranchId,
   BranchState,
@@ -239,27 +239,34 @@ export function usePulseStore() {
     });
   }, [bootBundle]);
 
-  // Persist every shift ledger & preference mutation cleanly to localStorage + IndexedDB
+  // Debounce persistence to localStorage + IndexedDB so tab/slider clicks never stall on JSON serialization
   useEffect(() => {
-    const savedAtMs = Date.now();
-    persistShiftLedger({
-      version: LEDGER_SCHEMA_VERSION,
-      savedAtMs,
-      activeBranchId,
-      activeWorkspace,
-      language,
-      currency,
-      theme,
-      branchStates,
-    });
-    setLastSavedAtMs(savedAtMs);
+    const timer = window.setTimeout(() => {
+      const savedAtMs = Date.now();
+      persistShiftLedger({
+        version: LEDGER_SCHEMA_VERSION,
+        savedAtMs,
+        activeBranchId,
+        activeWorkspace,
+        language,
+        currency,
+        theme,
+        branchStates,
+      });
+      startTransition(() => {
+        setLastSavedAtMs(savedAtMs);
+      });
+    }, 350);
+    return () => window.clearTimeout(timer);
   }, [branchStates, activeBranchId, activeWorkspace, language, currency, theme]);
 
-  // 1-second live clock for KDS SLA elapsed timers and topbar shift telemetry
+  // Low-priority live clock for KDS SLA elapsed timers and topbar shift telemetry
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
+      startTransition(() => {
+        setNowMs(Date.now());
+      });
+    }, 3000);
     return () => window.clearInterval(timer);
   }, []);
 
