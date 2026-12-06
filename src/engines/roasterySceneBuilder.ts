@@ -19,9 +19,12 @@ import {
 import {
   ESPRESSO_BAR_PASS_POS,
   ESPRESSO_MACHINE_POS,
-  MAX_ROASTERY_BARISTAS,
   type RoasteryTableNode,
 } from './roastery3dEngine';
+import {
+  buildLivingRoasteryWorld,
+  type LivingRoasteryActorsRig,
+} from './livingRoasteryActors';
 import type { KdsTicket } from '../types/pos';
 
 export interface RoasterySceneRig {
@@ -38,6 +41,7 @@ export interface RoasterySceneRig {
   readonly roasterDrumGroup: THREE.Group;
   readonly roasterAgitatorGroup: THREE.Group;
   readonly roasterFlameMat: THREE.MeshStandardMaterial;
+  readonly livingActors: LivingRoasteryActorsRig;
   readonly updateBaristas: (activeCount: number, elapsedSec: number, rushFactor: number) => void;
   readonly croissantMesh: THREE.InstancedMesh;
   readonly kdsCanvas: HTMLCanvasElement;
@@ -1084,7 +1088,7 @@ export function buildRoasteryFlagshipScene(params: {
   steamInst.instanceMatrix.needsUpdate = true;
   barGroup.add(steamInst);
 
-  // Dual Mythos Espresso Grinders on right of machine (InstancedMesh -> 2 draw calls!)
+  // Dual Mythos Espresso Grinders on left flank of espresso machine (opens wide marble latte-art stage on right!)
   const hopperGeo = registry.track(new THREE.CylinderGeometry(0.11, 0.045, 0.26, 14));
   const grinderBodyInst = new THREE.InstancedMesh(
     registry.track(new THREE.BoxGeometry(0.18, 0.34, 0.24)),
@@ -1093,7 +1097,7 @@ export function buildRoasteryFlagshipScene(params: {
   );
   grinderBodyInst.castShadow = true;
   const grinderHopperInst = new THREE.InstancedMesh(hopperGeo, matCoffeeBeans, 2);
-  [1.02, 1.32].forEach((gx, idx) => {
+  [-1.24, -1.04].forEach((gx, idx) => {
     dummy.position.set(gx, 1.29, -3.22);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(1, 1, 1);
@@ -1109,16 +1113,16 @@ export function buildRoasteryFlagshipScene(params: {
   barGroup.add(grinderBodyInst, grinderHopperInst);
 
   // Glass Viennoiserie Pastry Case (left flank of espresso bar) + Instanced Croissants!
-  const pastryPlinth = new THREE.Mesh(registry.track(new THREE.BoxGeometry(1.52, 0.08, 0.72)), matWalnut);
-  pastryPlinth.position.set(-2.28, 1.16, -3.14);
+  const pastryPlinth = new THREE.Mesh(registry.track(new THREE.BoxGeometry(1.36, 0.08, 0.72)), matWalnut);
+  pastryPlinth.position.set(-2.62, 1.16, -3.14);
   barGroup.add(pastryPlinth);
 
-  const pastryHood = new THREE.Mesh(registry.track(new THREE.BoxGeometry(1.48, 0.42, 0.68)), matGlass);
-  pastryHood.position.set(-2.28, 1.4, -3.14);
+  const pastryHood = new THREE.Mesh(registry.track(new THREE.BoxGeometry(1.32, 0.42, 0.68)), matGlass);
+  pastryHood.position.set(-2.62, 1.4, -3.14);
   barGroup.add(pastryHood);
 
-  const pastryTrim = new THREE.Mesh(registry.track(new THREE.BoxGeometry(1.52, 0.025, 0.72)), matBrass);
-  pastryTrim.position.set(-2.28, 1.62, -3.14);
+  const pastryTrim = new THREE.Mesh(registry.track(new THREE.BoxGeometry(1.36, 0.025, 0.72)), matBrass);
+  pastryTrim.position.set(-2.62, 1.62, -3.14);
   barGroup.add(pastryTrim);
 
   const croissantGeo = registry.track(new THREE.TorusGeometry(0.068, 0.028, 5, 10, Math.PI * 1.35));
@@ -1126,7 +1130,7 @@ export function buildRoasteryFlagshipScene(params: {
   for (let i = 0; i < 12; i++) {
     const col = i % 6;
     const row = Math.floor(i / 6);
-    dummy.position.set(-2.82 + col * 0.21, 1.23, -3.32 + row * 0.32);
+    dummy.position.set(-3.12 + col * 0.195, 1.23, -3.32 + row * 0.32);
     dummy.rotation.set(Math.PI / 2, 0, (i % 3) * 0.45);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
@@ -1135,7 +1139,7 @@ export function buildRoasteryFlagshipScene(params: {
   croissantMesh.instanceMatrix.needsUpdate = true;
   barGroup.add(croissantMesh);
 
-  // Live Glowing Angled KDS Pass Monitor on Espresso Bar Right Flank
+  // Live Glowing Angled KDS Pass Monitor on Espresso Bar Right Flank (angled cleanly behind POS NFC station!)
   const kdsCanvas = document.createElement('canvas');
   kdsCanvas.width = 384;
   kdsCanvas.height = 256;
@@ -1153,98 +1157,26 @@ export function buildRoasteryFlagshipScene(params: {
   );
 
   const kdsStand = new THREE.Mesh(registry.track(new THREE.CylinderGeometry(0.032, 0.055, 0.34, 12)), matBrass);
-  kdsStand.position.set(ESPRESSO_BAR_PASS_POS.x + 0.32, 1.28, -3.02);
+  kdsStand.position.set(ESPRESSO_BAR_PASS_POS.x + 0.35, 1.28, -3.18);
   barGroup.add(kdsStand);
 
   const kdsBezel = new THREE.Mesh(registry.track(new THREE.BoxGeometry(0.84, 0.46, 0.045)), matObsidian);
-  kdsBezel.position.set(ESPRESSO_BAR_PASS_POS.x + 0.32, 1.56, -3.0);
+  kdsBezel.position.set(ESPRESSO_BAR_PASS_POS.x + 0.35, 1.56, -3.16);
   kdsBezel.rotation.set(-0.22, -0.34, 0);
   barGroup.add(kdsBezel);
 
   const kdsScreen = new THREE.Mesh(registry.track(new THREE.PlaneGeometry(0.78, 0.39)), kdsMat);
-  kdsScreen.position.set(ESPRESSO_BAR_PASS_POS.x + 0.32, 1.56, -2.974);
+  kdsScreen.position.set(ESPRESSO_BAR_PASS_POS.x + 0.35, 1.56, -3.134);
   kdsScreen.rotation.set(-0.22, -0.34, 0);
   barGroup.add(kdsScreen);
 
   scene.add(barGroup);
 
-  // Barista Figures behind Espresso Bar (InstancedMesh -> 4 draw calls total for 1..5 baristas, zero rAF allocs!)
-  const apronMat = registry.track(new THREE.MeshStandardMaterial({ color: '#6b4730', roughness: 0.85 }));
-  const shirtMat = registry.track(new THREE.MeshStandardMaterial({ color: '#24201d', roughness: 0.8 }));
-  const skinMat = registry.track(new THREE.MeshStandardMaterial({ color: '#d8b698', roughness: 0.62 }));
-  const baristaAnchors = [-1.45, -0.25, 0.95, -2.35, 1.85];
-
-  const bBodyGeo = registry.track(
-    new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.16, 0.0),
-        new THREE.Vector2(0.15, 0.45),
-        new THREE.Vector2(0.14, 0.82),
-        new THREE.Vector2(0.18, 1.18),
-        new THREE.Vector2(0.16, 1.32),
-        new THREE.Vector2(0.06, 1.38),
-      ],
-      14,
-    ),
-  );
-  const bApronGeo = registry.track(
-    new THREE.CylinderGeometry(0.175, 0.165, 0.78, 12, 1, true, -0.95, 1.9),
-  );
-  const bArmGeo = registry.track(new THREE.CapsuleGeometry(0.042, 0.34, 4, 8));
-  const bHeadGeo = registry.track(new THREE.SphereGeometry(0.115, 14, 12));
-
-  const baristaBodyInst = new THREE.InstancedMesh(bBodyGeo, shirtMat, MAX_ROASTERY_BARISTAS);
-  const baristaApronInst = new THREE.InstancedMesh(bApronGeo, apronMat, MAX_ROASTERY_BARISTAS);
-  const baristaArmInst = new THREE.InstancedMesh(bArmGeo, shirtMat, MAX_ROASTERY_BARISTAS * 2);
-  const baristaHeadInst = new THREE.InstancedMesh(bHeadGeo, skinMat, MAX_ROASTERY_BARISTAS);
-  baristaBodyInst.castShadow = true;
-  baristaHeadInst.castShadow = true;
-  scene.add(baristaBodyInst, baristaApronInst, baristaArmInst, baristaHeadInst);
-
-  const bDummy = new THREE.Object3D();
-  const updateBaristas = (activeCount: number, elapsedSec: number, rushFactor: number): void => {
-    const count = Math.max(1, Math.min(MAX_ROASTERY_BARISTAS, Math.round(activeCount)));
-    baristaBodyInst.count = count;
-    baristaApronInst.count = count;
-    baristaArmInst.count = count * 2;
-    baristaHeadInst.count = count;
-
-    const pace = 1.65 + rushFactor * 1.45;
-    for (let i = 0; i < count; i++) {
-      const bx = baristaAnchors[i] + Math.sin(elapsedSec * pace * 0.7 + i * 2.1) * 0.18;
-      const bz = -4.12 + Math.cos(elapsedSec * pace * 0.55 + i * 1.4) * 0.05;
-      const yaw = Math.sin(elapsedSec * pace * 0.65 + i * 1.7) * 0.16;
-
-      bDummy.position.set(bx, 0, bz);
-      bDummy.rotation.set(0, yaw, 0);
-      bDummy.scale.set(1, 1, 1);
-      bDummy.updateMatrix();
-      baristaBodyInst.setMatrixAt(i, bDummy.matrix);
-
-      bDummy.position.set(bx, 0.84, bz + 0.01);
-      bDummy.updateMatrix();
-      baristaApronInst.setMatrixAt(i, bDummy.matrix);
-
-      bDummy.position.set(bx, 1.52, bz + 0.01);
-      bDummy.updateMatrix();
-      baristaHeadInst.setMatrixAt(i, bDummy.matrix);
-
-      for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
-        const side = sideIdx === 0 ? -1 : 1;
-        const armLift = Math.sin(elapsedSec * pace * 1.3 + i * 2.3 + sideIdx * 1.5) * 0.14;
-        bDummy.position.set(bx + side * 0.2, 1.12 + armLift * 0.15, bz + 0.14);
-        bDummy.rotation.set(0.88 + armLift, yaw, side * 0.16);
-        bDummy.scale.set(1, 1, 1);
-        bDummy.updateMatrix();
-        baristaArmInst.setMatrixAt(i * 2 + sideIdx, bDummy.matrix);
-      }
-    }
-    baristaBodyInst.instanceMatrix.needsUpdate = true;
-    baristaApronInst.instanceMatrix.needsUpdate = true;
-    baristaArmInst.instanceMatrix.needsUpdate = true;
-    baristaHeadInst.instanceMatrix.needsUpdate = true;
+  // Wave 18 Living World & Interactive Actors (Head Specialty Barista + Assistants, NFC Guest, Floor Server, Seated Oak-Table Guests, Roaster Glow & Pass Pulse)
+  const livingActors = buildLivingRoasteryWorld({ scene, registry });
+  const updateBaristas = (): void => {
+    // Barista ensemble is now sculpted & driven live via livingActors.update(...)
   };
-  updateBaristas(2, 0, 0.35);
 
   // =========================================================================
   // 7. HERO CENTERPIECE #2: GLASS-WALLED ROTATING COPPER DRUM COFFEE ROASTER
@@ -1976,6 +1908,7 @@ export function buildRoasteryFlagshipScene(params: {
     roasterDrumGroup,
     roasterAgitatorGroup,
     roasterFlameMat,
+    livingActors,
     updateBaristas,
     croissantMesh,
     kdsCanvas,

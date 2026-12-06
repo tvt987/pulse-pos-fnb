@@ -4,16 +4,20 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   Bell,
   Camera,
+  Coffee,
+  CreditCard,
   Flame,
   Minus,
   Moon,
   Pause,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   Sparkles,
   Sun,
   Sunset,
+  UtensilsCrossed,
   Zap,
 } from 'lucide-react';
 import type {
@@ -54,6 +58,17 @@ import {
   drawLiveKdsScreen,
   type RoasterySceneRig,
 } from '../engines/roasterySceneBuilder';
+import {
+  ROASTERY_ACTIVITY_PHASES,
+  createRoasteryDirectorState,
+  evaluateRoasteryChoreography,
+  getRoasteryPhaseMeta,
+  selectRoasteryActivityPhase,
+  stepRoasteryDirector,
+  toggleRoasteryAutoCycle,
+  type RoasteryActivityPhaseId,
+  type RoasteryDirectorState,
+} from '../engines/roasteryActivityDirector';
 import { formatMoney } from '../engines/pricingEngine';
 import {
   WAVE9_STAGE_CONTROL_EVENT,
@@ -144,6 +159,8 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
   const [localDiurnalHour, setLocalDiurnalHour] = useState(diurnalHour);
   const [calloutPins, setCalloutPins] = useState<ProjectedCalloutPin[]>([]);
   const [renderTierLabel, setRenderTierLabel] = useState<string>('3D');
+  const [activePhase, setActivePhase] = useState<RoasteryActivityPhaseId>('morning-roast');
+  const [autoCycle, setAutoCycle] = useState<boolean>(true);
 
   useEffect(() => {
     setLocalDiurnalHour(diurnalHour);
@@ -199,6 +216,7 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
     prevTicketCount: kdsTickets.length,
     lastAmbientArcSec: 0,
     cameraSnapPending: true,
+    directorState: createRoasteryDirectorState('morning-roast', true) as RoasteryDirectorState,
     onSelectTable,
   });
 
@@ -613,7 +631,10 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
     let lastCalloutSig = '';
     const anchorsScratch: CalloutAnchor[] = [];
 
-    // Apply initial lighting synchronously before first frame so Screenshot 01 is razor-sharp immediately
+    // Pre-allocated scratch target for dynamic T08 oak table anchoring (ZERO per-frame allocs!)
+    const t08PosScratch = { x: 0.45, z: 1.55 };
+
+    // Apply initial lighting & sculpted Living World actor poses synchronously before first frame
     const initialAtm = diurnalPmrem.applyToScene(
       scene,
       runtime.renderer,
@@ -622,8 +643,27 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
     );
     updateSkyUniforms(rig.skyMat, initialAtm, 0);
     updateInteriorParallaxUniforms(rig.facadeParallaxMat, initialAtm);
-    updateVolumetricSteamUniforms(rig.steamMat, 0, 0.55, initialAtm);
+    updateVolumetricSteamUniforms(rig.steamMat, 0, 0.58, initialAtm);
     rig.updateLightingVisuals(initialAtm, liveRef.current.utilizationPct, liveRef.current.cameraMode === 'floorplan');
+
+    const initialT08 = liveRef.current.tableNodes.find((n) => n.id === 'T08');
+    t08PosScratch.x = initialT08?.position.x ?? 0.45;
+    t08PosScratch.z = initialT08?.position.z ?? 1.55;
+    const initialChoreography = evaluateRoasteryChoreography(
+      liveRef.current.directorState,
+      0.8,
+      liveRef.current.rushActive,
+      t08PosScratch,
+    );
+    rig.livingActors.update({
+      choreography: initialChoreography,
+      elapsedSec: 0.8,
+      dt: 0.016,
+      baristaCount: liveRef.current.baristaCount,
+      rushActive: liveRef.current.rushActive,
+      targetTableXZ: t08PosScratch,
+      targetTableRotY: initialT08?.rotationY ?? 0,
+    });
 
     // Launch one tasteful opening ticket arc from T02 so hero scene displays live POS motion immediately
     launchArc('T02', '#f0b35a');
@@ -633,10 +673,33 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
       const stepDt = state.paused ? 0 : dt;
       simElapsedSec += stepDt;
 
-      // 1. Diurnal PMREM + 4 Active GLSL Shaders
+      // Advance Living World Choreography Director (clamped dt inside stepRoasteryDirector)
+      if (!state.paused) {
+        const prevPhase = state.directorState.activePhase;
+        const nextDirector = stepRoasteryDirector(state.directorState, stepDt);
+        state.directorState = nextDirector;
+        if (nextDirector.activePhase !== prevPhase) {
+          setActivePhase(nextDirector.activePhase);
+        }
+      }
+
+      const t08Node = state.tableNodes.find((n) => n.id === 'T08');
+      t08PosScratch.x = t08Node?.position.x ?? 0.45;
+      t08PosScratch.z = t08Node?.position.z ?? 1.55;
+      const choreography = evaluateRoasteryChoreography(
+        state.directorState,
+        simElapsedSec,
+        state.rushActive,
+        t08PosScratch,
+      );
+
+      // 1. Diurnal PMREM + 4 Active GLSL Shaders (coupled live to Espresso Pull steam boost!)
       const atmosphere = diurnalPmrem.applyToScene(scene, runtime.renderer, state.diurnalHour, 'summer');
       const loadFactor = Math.min(1, state.utilizationPct / 100);
-      const steamIntensity = 0.58 + loadFactor * 0.34 + (state.rushActive ? 0.14 : 0);
+      const steamIntensity = Math.min(
+        1,
+        0.54 + loadFactor * 0.28 + choreography.baristaSteamBoost + (state.rushActive ? 0.14 : 0),
+      );
       const cutawayActive = state.cameraMode === 'floorplan';
 
       updateSkyUniforms(rig.skyMat, atmosphere, simElapsedSec);
@@ -660,15 +723,23 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
       }
       controls.update();
 
-      // 3. Rotating Copper Drum Roaster + Cooling Tray Agitator + Dynamic Baristas + Pastry Count
+      // 3. Rotating Copper Drum Roaster + Living World Sculpted Actors + Pastry Count
       if (!state.paused) {
-        const drumSpeed = state.rushActive ? 1.35 : 0.72;
+        const drumSpeed = (state.rushActive ? 1.35 : 0.72) * choreography.roasterDrumSpeedScale;
         rig.roasterDrumGroup.rotation.z -= stepDt * drumSpeed;
-        rig.roasterAgitatorGroup.rotation.y += stepDt * 1.15;
+        rig.roasterAgitatorGroup.rotation.y += stepDt * (1.15 * choreography.roasterDrumSpeedScale);
         rig.roasterFlameMat.emissiveIntensity =
-          1.75 + Math.sin(simElapsedSec * 7.5) * 0.35 + (state.rushActive ? 0.45 : 0);
-        rig.updateBaristas(state.baristaCount, simElapsedSec, loadFactor);
+          1.35 + choreography.roasterDrumGlow * 1.45 + Math.sin(simElapsedSec * 7.5) * 0.35 + (state.rushActive ? 0.4 : 0);
       }
+      rig.livingActors.update({
+        choreography,
+        elapsedSec: simElapsedSec,
+        dt: stepDt,
+        baristaCount: state.baristaCount,
+        rushActive: state.rushActive,
+        targetTableXZ: t08PosScratch,
+        targetTableRotY: t08Node?.rotationY ?? 0,
+      });
       rig.croissantMesh.count = Math.max(0, Math.min(12, Math.round(state.pastryRemaining)));
 
       // 4. Periodic ambient live POS ticket arc when brewing tickets exist
@@ -821,7 +892,33 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
     }
   }, [onBumpNextKds]);
 
+  const handleSelectActivityPhase = useCallback((phaseId: RoasteryActivityPhaseId) => {
+    const next = selectRoasteryActivityPhase(liveRef.current.directorState, phaseId);
+    liveRef.current.directorState = next;
+    setActivePhase(next.activePhase);
+    setAutoCycle(next.autoCycle);
+
+    if (phaseId === 'espresso-pull') {
+      stageApiRef.current?.launchArc('T08', '#f0b35a');
+      stageApiRef.current?.redrawKds(0.85);
+    } else if (phaseId === 'nfc-rush') {
+      stageApiRef.current?.launchArc('T06', '#34d399');
+      stageApiRef.current?.redrawKds(1.0);
+    } else if (phaseId === 'table-service') {
+      stageApiRef.current?.launchArc('T08', '#d4a66a');
+    }
+    stageApiRef.current?.requestImmediateFrame();
+  }, []);
+
+  const handleToggleAutoCycle = useCallback(() => {
+    const next = toggleRoasteryAutoCycle(liveRef.current.directorState);
+    liveRef.current.directorState = next;
+    setAutoCycle(next.autoCycle);
+    stageApiRef.current?.requestImmediateFrame();
+  }, []);
+
   const isVi = language === 'vi';
+  const activePhaseMeta = getRoasteryPhaseMeta(activePhase);
   const shiftLabel =
     diurnalHour < 12
       ? isVi
@@ -1002,15 +1099,97 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
         </button>
       </div>
 
-      {/* Bottom 52px Shift Diurnal, Camera & Live Order Arc Dock */}
-      <div
-        className="pointer-events-auto absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5"
-        style={{
-          backgroundColor: 'rgba(18, 13, 11, 0.94)',
-          borderColor: 'rgba(212, 166, 106, 0.36)',
-          color: '#faf6f0',
-        }}
-      >
+      {/* Unified Non-Overlapping Bottom HUD Stack: Roastery Living Floor Bar + Shift/Camera/POS Dock */}
+      <div className="pointer-events-none absolute right-3 bottom-3 left-3 flex flex-col gap-1.5">
+        {/* Compact Roastery Living Floor Bar (4 Interactive Choreography Phases + Auto-Cycle) */}
+        <div
+          role="region"
+          aria-label={isVi ? 'Thanh điều phối Sàn Sống Động' : 'Roastery Living Floor Director'}
+          data-testid="roastery-living-floor-bar"
+          className="pointer-events-auto flex flex-wrap items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5"
+          style={{
+            backgroundColor: 'rgba(18, 13, 11, 0.93)',
+            borderColor: 'rgba(212, 166, 106, 0.36)',
+            color: '#faf6f0',
+          }}
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-1">
+            <span className="mr-1 hidden items-center gap-1.5 text-[10.5px] font-bold tracking-wide text-[#f3d5a5] uppercase sm:flex">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: activePhaseMeta.accentHex }}
+              />
+              <span>{isVi ? 'Sàn Sống Động' : 'Living Floor'}</span>
+            </span>
+            {ROASTERY_ACTIVITY_PHASES.map((phase) => {
+              const isSelected = activePhase === phase.id;
+              const isLightPill = isSelected && phase.id === 'table-service';
+              const activeBg =
+                phase.id === 'morning-roast'
+                  ? '#b45309'
+                  : phase.id === 'espresso-pull'
+                    ? '#c85a32'
+                    : phase.id === 'nfc-rush'
+                      ? '#047857'
+                      : '#d4a66a';
+
+              return (
+                <button
+                  key={phase.id}
+                  type="button"
+                  data-testid={`living-phase-${phase.id}`}
+                  aria-pressed={isSelected}
+                  onClick={() => handleSelectActivityPhase(phase.id)}
+                  className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-bold transition-colors"
+                  style={{
+                    backgroundColor: isSelected ? activeBg : 'rgba(255,255,255,0.08)',
+                    color: isLightPill ? '#1a1310' : '#faf6f0',
+                  }}
+                >
+                  {phase.id === 'morning-roast' && <Flame className="h-3 w-3 shrink-0" />}
+                  {phase.id === 'espresso-pull' && <Coffee className="h-3 w-3 shrink-0" />}
+                  {phase.id === 'nfc-rush' && <CreditCard className="h-3 w-3 shrink-0" />}
+                  {phase.id === 'table-service' && <UtensilsCrossed className="h-3 w-3 shrink-0" />}
+                  <span>{isVi ? phase.labelVi : phase.labelEn}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              data-testid="living-phase-caption"
+              className="hidden max-w-[270px] truncate text-[10.5px] text-[#d8c7b6] xl:inline"
+            >
+              {isVi ? activePhaseMeta.captionVi : activePhaseMeta.captionEn}
+            </span>
+            <button
+              type="button"
+              data-testid="living-autocycle-toggle"
+              aria-pressed={autoCycle}
+              onClick={handleToggleAutoCycle}
+              className="flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[10.5px] font-bold transition-colors"
+              style={{
+                backgroundColor: autoCycle ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255,255,255,0.06)',
+                borderColor: autoCycle ? 'rgba(52, 211, 153, 0.55)' : 'rgba(255,255,255,0.16)',
+                color: autoCycle ? '#a7f3d0' : '#cbb8a6',
+              }}
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>{isVi ? 'Tự động' : 'Auto'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Bottom 52px Shift Diurnal, Camera & Live Order Arc Dock */}
+        <div
+          className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5"
+          style={{
+            backgroundColor: 'rgba(18, 13, 11, 0.94)',
+            borderColor: 'rgba(212, 166, 106, 0.36)',
+            color: '#faf6f0',
+          }}
+        >
         {/* Shift Diurnal Presets + Smooth Scrubber */}
         <div className="flex items-center gap-1">
           <button
@@ -1163,6 +1342,7 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
             <Sparkles className="h-3 w-3 text-[#6ee7b7]" />
             <span>Matcha</span>
           </button>
+        </div>
         </div>
       </div>
     </section>
