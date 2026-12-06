@@ -79,13 +79,11 @@ import { resolveApiTransportMode } from '../engines/apiClient';
 import {
   BARISTA_ORDER_SHARE,
   BARISTA_SERVICE_RATE_PER_HOUR,
-} from '../engines/kitchenQueueEngine';
-import {
   DEFAULT_ROASTERY_BARISTAS,
   MAX_ROASTERY_BARISTAS,
   MIN_ROASTERY_BARISTAS,
   type CameraMode,
-} from '../engines/roastery3dEngine';
+} from '../engines/roasteryCoreConstants';
 
 export interface ToastMessage {
   id: string;
@@ -447,7 +445,9 @@ export function usePulseStore() {
         [activeBranchId]: next,
       };
       branchStatesRef.current = nextAll;
-      setBranchStates(nextAll);
+      startTransition(() => {
+        setBranchStates(nextAll);
+      });
 
       if (syncMeta) {
         syncBusRef.current?.publishStateSync({
@@ -463,9 +463,11 @@ export function usePulseStore() {
   );
 
   const switchBranch = useCallback((branchId: BranchId) => {
-    setActiveBranchId(branchId);
     const firstTableId = branchStatesRef.current[branchId]?.tables[0]?.id ?? 'T01';
-    setSelectedTableId(firstTableId);
+    startTransition(() => {
+      setActiveBranchId(branchId);
+      setSelectedTableId(firstTableId);
+    });
   }, []);
 
   const addItemToTable = useCallback(

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   Bike,
   CheckCircle2,
@@ -62,7 +62,7 @@ const CATEGORIES: MenuCategory[] = [
   'brunch',
 ];
 
-export function PosWorkspace({
+export const PosWorkspace = memo(function PosWorkspace({
   dict,
   language,
   currency,
@@ -850,4 +850,4 @@ export function PosWorkspace({
       </aside>
     </div>
   );
-}
+});

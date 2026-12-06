@@ -1,4 +1,12 @@
-import { lazy, startTransition, Suspense, useCallback, useEffect, useState } from 'react';
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useState,
+} from 'react';
 import { CheckCircle2, Info, X } from 'lucide-react';
 import type { MenuItem, PaidOrderRecord, PaymentMethod, WorkspaceId } from './types/pos';
 import { I18N } from './data/i18n';
@@ -17,7 +25,7 @@ import {
   buildRushSurgeBurstPlan,
   getQuickFireMenuItemId,
   type QuickFireSkuKey,
-} from './engines/roastery3dEngine';
+} from './engines/roasteryCoreConstants';
 import { MENU_MAP } from './data/menu';
 import { formatMoney } from './engines/pricingEngine';
 import type { InspectorTabId } from './components/RoasteryInspectorRail';
@@ -180,22 +188,13 @@ export default function App() {
     document.documentElement.lang = store.language;
   }, [store.language]);
 
-  // Warm lazy workspace & docs chunks during idle after hero paint so clicks resolve in <16ms
-  useEffect(() => {
-    const docsTimer = window.setTimeout(() => {
-      void import('./components/ProjectDocsDrawer');
-    }, 300);
-    const timer = window.setTimeout(() => {
-      void import('./components/KdsWorkspace');
-      void import('./components/MenuEngineeringLab');
-      void import('./components/KitchenQueueLab');
-      void import('./components/AnalyticsWorkspace');
-    }, 700);
-    return () => {
-      window.clearTimeout(docsTimer);
-      window.clearTimeout(timer);
-    };
-  }, []);
+  // Defer heavy below-the-fold order/cart/KDS/analytics snapshots so rapid POS interactions never block 60 FPS WebGL
+  const deferredTables = useDeferredValue(store.currentState.tables);
+  const deferredKdsTickets = useDeferredValue(store.currentState.kdsTickets);
+  const deferredInventory = useDeferredValue(store.currentState.inventory);
+  const deferredPaidOrders = useDeferredValue(store.currentState.paidOrders);
+  const deferredAnalytics = useDeferredValue(store.analytics);
+  const deferredPurchaseOrder = useDeferredValue(store.purchaseOrder);
 
   const anyModalOpen =
     cmdOpen ||
@@ -295,6 +294,30 @@ export default function App() {
     if (settled) setReceiptOrder(settled);
   };
 
+  const handleSelectTableTransition = useCallback(
+    (tableId: string) => {
+      startTransition(() => {
+        store.setSelectedTableId(tableId);
+      });
+    },
+    [store],
+  );
+
+  const handleBaristaCountTransition = useCallback(
+    (count: number) => {
+      startTransition(() => {
+        store.setBaristaCount(count);
+      });
+    },
+    [store],
+  );
+
+  const handleToggleRushTransition = useCallback(() => {
+    startTransition(() => {
+      store.setRushActive(!store.rushActive);
+    });
+  }, [store]);
+
   const handleQuickFireFrom3D = useCallback(
     (tableId: string, skuKey: QuickFireSkuKey): boolean => {
       const res = store.fireQuickOrderFromRoastery(tableId, getQuickFireMenuItemId(skuKey));
@@ -379,6 +402,9 @@ export default function App() {
         inspectorOpen={inspectorOpen}
         onToggleInspector={() => setInspectorOpen((prev) => !prev)}
         onOpenTableQr={() => setTableQrOpen(true)}
+        onWarmDocs={() => {
+          void import('./components/ProjectDocsDrawer');
+        }}
         onOpenDocs={() => {
           window.dispatchEvent(new CustomEvent('tvt:pause-bg-webgl', { detail: { paused: true } }));
           setDocsOpen(true);
@@ -403,16 +429,16 @@ export default function App() {
                 cameraMode={store.cameraMode}
                 onCameraModeChange={store.setCameraMode}
                 baristaCount={store.baristaCount}
-                onBaristaCountChange={store.setBaristaCount}
+                onBaristaCountChange={handleBaristaCountTransition}
                 rushActive={store.rushActive}
-                onToggleRush={() => store.setRushActive(!store.rushActive)}
+                onToggleRush={handleToggleRushTransition}
                 utilizationPct={utilPct}
                 waitTimeSec={waitSec}
                 isQueueOverloaded={store.exactErlangResult.overloaded}
                 extractionBar={store.darcyInput.pressureBar}
                 extractionYieldPct={store.darcyResult.extractionYieldPercent}
                 darcyZone={store.darcyResult.zone}
-                onSelectTable={store.setSelectedTableId}
+                onSelectTable={handleSelectTableTransition}
                 onFireQuickOrder={handleQuickFireFrom3D}
                 onTriggerRushBurst={handleRushBurstFrom3D}
                 onBumpNextKds={handleBumpKdsFrom3D}
@@ -424,35 +450,35 @@ export default function App() {
             <Suspense fallback={<RailSkeleton />}>
               <RoasteryInspectorRail
                 activeTab={inspectorTab}
-                onTabChange={setInspectorTab}
+                onTabChange={(tab) => startTransition(() => setInspectorTab(tab))}
                 language={store.language}
                 currency={store.currency}
                 branch={store.currentBranch}
-                tables={store.currentState.tables}
+                tables={deferredTables}
                 selectedTable={store.selectedTable}
                 pricing={store.selectedTablePricing}
-                kdsTickets={store.currentState.kdsTickets}
-                inventory={store.currentState.inventory}
-                paidOrders={store.currentState.paidOrders}
-                analytics={store.analytics}
+                kdsTickets={deferredKdsTickets}
+                inventory={deferredInventory}
+                paidOrders={deferredPaidOrders}
+                analytics={deferredAnalytics}
                 nowMs={store.nowMs}
                 baristaCount={store.baristaCount}
-                onBaristaCountChange={store.setBaristaCount}
+                onBaristaCountChange={handleBaristaCountTransition}
                 queueOrdersPerHour={store.queueOrdersPerHour}
-                onQueueOrdersPerHourChange={store.setQueueOrdersPerHour}
+                onQueueOrdersPerHourChange={(lam) => startTransition(() => store.setQueueOrdersPerHour(lam))}
                 exactErlangResult={store.exactErlangResult}
                 darcyInput={store.darcyInput}
                 onDarcyInputChange={(patch) =>
-                  store.setDarcyInput({ ...store.darcyInput, ...patch })
+                  startTransition(() => store.setDarcyInput({ ...store.darcyInput, ...patch }))
                 }
                 darcyResult={store.darcyResult}
                 newsvendorInput={store.newsvendorInput}
                 onNewsvendorInputChange={(patch) =>
-                  store.setNewsvendorInput({ ...store.newsvendorInput, ...patch })
+                  startTransition(() => store.setNewsvendorInput({ ...store.newsvendorInput, ...patch }))
                 }
                 newsvendorResult={store.newsvendorResult}
                 fireCodeCapacity={store.fireCodeCapacity}
-                onSelectTable={store.setSelectedTableId}
+                onSelectTable={handleSelectTableTransition}
                 onMoveTable={store.moveTableOnFloorplan}
                 onAddTable={store.addTableToFloorplan}
                 onUpdateSeats={(tableId, seats) =>
@@ -495,10 +521,10 @@ export default function App() {
                 dict={dict}
                 language={store.language}
                 currency={store.currency}
-                tables={store.currentState.tables}
+                tables={deferredTables}
                 selectedTable={store.selectedTable}
                 pricing={store.selectedTablePricing}
-                onSelectTable={store.setSelectedTableId}
+                onSelectTable={handleSelectTableTransition}
                 onQuickAdd={(item) => store.addItemToTable(item, 1)}
                 onOpenModifierModal={(item) => setModifierItem(item)}
                 onChangeQuantity={store.changeLineQuantity}
@@ -521,7 +547,7 @@ export default function App() {
               <KdsWorkspace
                 dict={dict}
                 language={store.language}
-                tickets={store.currentState.kdsTickets}
+                tickets={deferredKdsTickets}
                 telemetry={store.kdsTelemetry}
                 nowMs={store.nowMs}
                 onAdvanceTicket={store.advanceKdsStatus}
@@ -539,10 +565,10 @@ export default function App() {
                 language={store.language}
                 currency={store.currency}
                 branch={store.currentBranch}
-                analytics={store.analytics}
-                inventory={store.currentState.inventory}
-                purchaseOrder={store.purchaseOrder}
-                paidOrders={store.currentState.paidOrders}
+                analytics={deferredAnalytics}
+                inventory={deferredInventory}
+                purchaseOrder={deferredPurchaseOrder}
+                paidOrders={deferredPaidOrders}
                 lastSavedAtMs={store.lastSavedAtMs}
                 onRestock={store.restockIngredient}
                 onRestockAllLow={store.restockAllLowStock}
@@ -558,7 +584,7 @@ export default function App() {
                 language={store.language}
                 currency={store.currency}
                 branch={store.currentBranch}
-                paidOrders={store.currentState.paidOrders}
+                paidOrders={deferredPaidOrders}
               />
             </Suspense>
           )}
@@ -569,7 +595,7 @@ export default function App() {
                 language={store.language}
                 currency={store.currency}
                 branch={store.currentBranch}
-                avgTicketVnd={store.analytics.avgTicketVnd}
+                avgTicketVnd={deferredAnalytics.avgTicketVnd}
               />
             </Suspense>
           )}

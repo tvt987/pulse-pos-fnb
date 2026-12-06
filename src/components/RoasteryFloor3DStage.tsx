@@ -5,6 +5,7 @@ import {
   Bell,
   Camera,
   Coffee,
+  Compass,
   CreditCard,
   Flame,
   Minus,
@@ -18,6 +19,8 @@ import {
   Sun,
   Sunset,
   UtensilsCrossed,
+  Volume2,
+  VolumeX,
   Zap,
 } from 'lucide-react';
 import type {
@@ -69,6 +72,18 @@ import {
   type RoasteryActivityPhaseId,
   type RoasteryDirectorState,
 } from '../engines/roasteryActivityDirector';
+import {
+  ROASTERY_TOUR_STOPS,
+  createRoasteryTourState,
+  evaluateRoasteryTourInto,
+  getRoasteryTourStop,
+  stepRoasteryTour,
+  stopRoasteryTour,
+  toggleRoasteryTour,
+  type MutableTourCameraTarget,
+  type RoasteryTourState,
+} from '../engines/roasteryTourEngine';
+import { RoasteryAudioFoleyEngine } from '../engines/roasteryAudioFoley';
 import { formatMoney } from '../engines/pricingEngine';
 import {
   WAVE9_STAGE_CONTROL_EVENT,
@@ -155,12 +170,16 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
   onBumpNextKds,
 }: RoasteryFloor3DStageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const foleyRef = useRef<RoasteryAudioFoleyEngine | null>(null);
   const [paused, setPaused] = useState(false);
   const [localDiurnalHour, setLocalDiurnalHour] = useState(diurnalHour);
   const [calloutPins, setCalloutPins] = useState<ProjectedCalloutPin[]>([]);
   const [renderTierLabel, setRenderTierLabel] = useState<string>('3D');
   const [activePhase, setActivePhase] = useState<RoasteryActivityPhaseId>('morning-roast');
   const [autoCycle, setAutoCycle] = useState<boolean>(true);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
+  const [tourActive, setTourActive] = useState<boolean>(false);
+  const [tourStopIndex, setTourStopIndex] = useState<number>(0);
 
   useEffect(() => {
     setLocalDiurnalHour(diurnalHour);
@@ -217,6 +236,7 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
     lastAmbientArcSec: 0,
     cameraSnapPending: true,
     directorState: createRoasteryDirectorState('morning-roast', true) as RoasteryDirectorState,
+    tourState: createRoasteryTourState(false) as RoasteryTourState,
     onSelectTable,
   });
 
@@ -244,7 +264,58 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
     requestImmediateFrame: () => void;
     syncTableMeshes: (coordsChanged: boolean) => void;
     redrawKds: (flash?: number) => void;
+    clearCutawayForTour: () => void;
   } | null>(null);
+
+  // Opt-In Procedural Web Audio Roastery Foley (muted by default; auto-silenced on hidden/Docs/modal/pause)
+  const audioPauseFlagsRef = useRef({
+    hidden: typeof document !== 'undefined' ? document.hidden : false,
+    external: false,
+    stagePaused: false,
+  });
+
+  useEffect(() => {
+    const foley = new RoasteryAudioFoleyEngine();
+    foleyRef.current = foley;
+
+    const syncPause = () => {
+      const f = audioPauseFlagsRef.current;
+      foley.setLifecyclePaused(f.hidden || f.external || f.stagePaused);
+    };
+
+    const onVisibility = () => {
+      audioPauseFlagsRef.current.hidden = document.hidden;
+      syncPause();
+    };
+
+    const onExternalPause = (ev: Event) => {
+      const detail = (ev as CustomEvent<boolean | { paused?: boolean }>).detail;
+      audioPauseFlagsRef.current.external =
+        typeof detail === 'boolean'
+          ? detail
+          : typeof detail === 'object' && detail !== null && typeof detail.paused === 'boolean'
+            ? detail.paused
+            : Boolean(detail);
+      syncPause();
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('tvt:pause-bg-webgl', onExternalPause as EventListener);
+    syncPause();
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('tvt:pause-bg-webgl', onExternalPause as EventListener);
+      foley.dispose();
+      foleyRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    audioPauseFlagsRef.current.stagePaused = paused;
+    const f = audioPauseFlagsRef.current;
+    foleyRef.current?.setLifecyclePaused(f.hidden || f.external || f.stagePaused);
+  }, [paused]);
 
   // Trigger camera glide whenever cameraMode prop changes
   useEffect(() => {
@@ -303,6 +374,8 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
       if (action === 'toggle-pause') {
         setPaused((p) => !p);
       } else if (action === 'reset-camera') {
+        liveRef.current.tourState = stopRoasteryTour(liveRef.current.tourState);
+        setTourActive(false);
         onCameraModeChange('overview');
         stageApiRef.current?.snapCamera('overview');
       }
@@ -330,8 +403,8 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
       hasRaycast: true,
       enablePostBloomOnHighGpu: true,
       bloomOptions: { strength: 0.22, radius: 0.4, threshold: 1.08, resolutionScale: 0.5 },
-      swiftshaderMinFrameIntervalMs: 165,
-      swiftshaderMaxDpr: 0.9,
+      swiftshaderMinFrameIntervalMs: 145,
+      swiftshaderMaxDpr: 0.78,
     });
     setRenderTierLabel(runtime.renderTier === 'high-gpu' ? 'GPU 60FPS' : 'SW-AA');
 
@@ -493,6 +566,8 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
     let cameraTransitioning = false;
 
     const snapCamera = (mode: CameraMode): void => {
+      liveRef.current.tourState = stopRoasteryTour(liveRef.current.tourState);
+      startTransition(() => setTourActive(false));
       const preset = getCameraPreset(mode);
       desiredCamPos.set(preset.position.x, preset.position.y, preset.position.z);
       desiredTarget.set(preset.target.x, preset.target.y, preset.target.z);
@@ -504,6 +579,10 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
 
     const onControlStart = (): void => {
       cameraTransitioning = false;
+      if (liveRef.current.tourState.active) {
+        liveRef.current.tourState = stopRoasteryTour(liveRef.current.tourState);
+        startTransition(() => setTourActive(false));
+      }
     };
     controls.addEventListener('start', onControlStart);
 
@@ -513,6 +592,11 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
       snapCamera,
       invalidateShadows: () => runtime.invalidateShadows(),
       requestImmediateFrame: () => runtime.requestImmediateFrame(),
+      clearCutawayForTour: () => {
+        cameraTransitioning = false;
+        sectionController.setCutaway(null, null);
+        runtime.invalidateShadows();
+      },
       syncTableMeshes: (coordsChanged: boolean) => {
         rig.syncTables(liveRef.current.tableNodes, liveRef.current.selectedTableId);
         if (coordsChanged) {
@@ -603,8 +687,9 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) return;
       const hitId = pickTableAtClient(e.clientX, e.clientY, performance.now());
       if (hitId) {
-        liveRef.current.onSelectTable(hitId);
+        startTransition(() => liveRef.current.onSelectTable(hitId));
         launchArc(hitId, '#f0b35a');
+        foleyRef.current?.playCupClink();
       }
     };
 
@@ -616,6 +701,10 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
       if (!(e.ctrlKey || e.metaKey || e.altKey)) return;
       e.preventDefault();
       cameraTransitioning = false;
+      if (liveRef.current.tourState.active) {
+        liveRef.current.tourState = stopRoasteryTour(liveRef.current.tourState);
+        startTransition(() => setTourActive(false));
+      }
       wheelZoomOffset.copy(camera.position).sub(controls.target);
       const curDist = wheelZoomOffset.length();
       const nextDist = THREE.MathUtils.clamp(curDist * (1 + e.deltaY * 0.0012), controls.minDistance, controls.maxDistance);
@@ -631,20 +720,38 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
     let lastCalloutSig = '';
     const anchorsScratch: CalloutAnchor[] = [];
 
-    // Pre-allocated scratch target for dynamic T08 oak table anchoring (ZERO per-frame allocs!)
+    // Pre-allocated scratch target for dynamic T08 oak table anchoring & Guided Tour (ZERO per-frame allocs!)
     const t08PosScratch = { x: 0.45, z: 1.55 };
+    const tourScratch: MutableTourCameraTarget = {
+      stopIndex: 0,
+      stopId: 'probat-roaster',
+      linkedPhase: 'morning-roast',
+      stopProgress: 0,
+      totalProgress: 0,
+      posX: initialPreset.position.x,
+      posY: initialPreset.position.y,
+      posZ: initialPreset.position.z,
+      targetX: initialPreset.target.x,
+      targetY: initialPreset.target.y,
+      targetZ: initialPreset.target.z,
+      fov: initialPreset.fov,
+    };
+    const tourCamPosVec = new THREE.Vector3();
+    const tourTargetVec = new THREE.Vector3();
+    let foleyAccum = 0;
 
     // Apply initial lighting & sculpted Living World actor poses synchronously before first frame
-    const initialAtm = diurnalPmrem.applyToScene(
+    let cachedAtm = diurnalPmrem.applyToScene(
       scene,
       runtime.renderer,
       liveRef.current.diurnalHour,
       'summer',
     );
-    updateSkyUniforms(rig.skyMat, initialAtm, 0);
-    updateInteriorParallaxUniforms(rig.facadeParallaxMat, initialAtm);
-    updateVolumetricSteamUniforms(rig.steamMat, 0, 0.58, initialAtm);
-    rig.updateLightingVisuals(initialAtm, liveRef.current.utilizationPct, liveRef.current.cameraMode === 'floorplan');
+    let lastAtmKey = `${liveRef.current.diurnalHour.toFixed(2)}:${Math.round(liveRef.current.utilizationPct)}:${liveRef.current.cameraMode === 'floorplan' ? 1 : 0}`;
+    updateSkyUniforms(rig.skyMat, cachedAtm, 0);
+    updateInteriorParallaxUniforms(rig.facadeParallaxMat, cachedAtm);
+    updateVolumetricSteamUniforms(rig.steamMat, 0, 0.58, cachedAtm);
+    rig.updateLightingVisuals(cachedAtm, liveRef.current.utilizationPct, liveRef.current.cameraMode === 'floorplan');
 
     const initialT08 = liveRef.current.tableNodes.find((n) => n.id === 'T08');
     t08PosScratch.x = initialT08?.position.x ?? 0.45;
@@ -679,7 +786,7 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
         const nextDirector = stepRoasteryDirector(state.directorState, stepDt);
         state.directorState = nextDirector;
         if (nextDirector.activePhase !== prevPhase) {
-          setActivePhase(nextDirector.activePhase);
+          startTransition(() => setActivePhase(nextDirector.activePhase));
         }
       }
 
@@ -693,23 +800,71 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
         t08PosScratch,
       );
 
-      // 1. Diurnal PMREM + 4 Active GLSL Shaders (coupled live to Espresso Pull steam boost!)
-      const atmosphere = diurnalPmrem.applyToScene(scene, runtime.renderer, state.diurnalHour, 'summer');
+      // 1. Diurnal PMREM + 4 Active GLSL Shaders (cached lighting refresh; zero steady-state allocs!)
+      const cutawayActive = state.cameraMode === 'floorplan' && !state.tourState.active;
+      const atmKey = `${state.diurnalHour.toFixed(2)}:${Math.round(state.utilizationPct)}:${cutawayActive ? 1 : 0}`;
+      if (atmKey !== lastAtmKey) {
+        lastAtmKey = atmKey;
+        cachedAtm = diurnalPmrem.applyToScene(scene, runtime.renderer, state.diurnalHour, 'summer');
+        updateInteriorParallaxUniforms(rig.facadeParallaxMat, cachedAtm);
+        rig.updateLightingVisuals(cachedAtm, state.utilizationPct, cutawayActive);
+      }
       const loadFactor = Math.min(1, state.utilizationPct / 100);
       const steamIntensity = Math.min(
         1,
         0.54 + loadFactor * 0.28 + choreography.baristaSteamBoost + (state.rushActive ? 0.14 : 0),
       );
-      const cutawayActive = state.cameraMode === 'floorplan';
 
-      updateSkyUniforms(rig.skyMat, atmosphere, simElapsedSec);
-      updateInteriorParallaxUniforms(rig.facadeParallaxMat, atmosphere);
-      updateVolumetricSteamUniforms(rig.steamMat, simElapsedSec, steamIntensity, atmosphere);
+      updateSkyUniforms(rig.skyMat, cachedAtm, simElapsedSec);
+      updateVolumetricSteamUniforms(rig.steamMat, simElapsedSec, steamIntensity, cachedAtm);
       sectionController.update(dt, 8.5);
-      rig.updateLightingVisuals(atmosphere, state.utilizationPct, cutawayActive);
 
-      // 2. Smooth damped camera preset transitions
-      if (cameraTransitioning) {
+      // Update opt-in procedural cafe foley bed at 2Hz (zero work when muted)
+      foleyAccum += dt;
+      if (foleyAccum >= 0.5) {
+        foleyAccum = 0;
+        foleyRef.current?.updateAtmosphere({
+          phase: state.directorState.activePhase,
+          steamIntensity,
+          rushActive: state.rushActive,
+        });
+      }
+
+      // 2. Guided Cinematic Camera Tour OR smooth damped camera preset transitions
+      if (state.tourState.active) {
+        if (!state.paused) {
+          const prevStop = state.tourState.stopIndex;
+          state.tourState = stepRoasteryTour(state.tourState, stepDt);
+          evaluateRoasteryTourInto(state.tourState.elapsedSec, tourScratch);
+          if (tourScratch.stopIndex !== prevStop) {
+            const linked = tourScratch.linkedPhase;
+            state.directorState = {
+              ...state.directorState,
+              activePhase: linked,
+              phaseElapsedSec: 0,
+            };
+            startTransition(() => {
+              setTourStopIndex(tourScratch.stopIndex);
+              setActivePhase(linked);
+            });
+            if (linked === 'espresso-pull') {
+              foleyRef.current?.playSteamBurst(0.75);
+            } else if (linked === 'nfc-rush') {
+              foleyRef.current?.playOrderBell('nfc-tap');
+            } else if (linked === 'table-service') {
+              foleyRef.current?.playCupClink();
+            }
+          }
+        } else {
+          evaluateRoasteryTourInto(state.tourState.elapsedSec, tourScratch);
+        }
+        tourCamPosVec.set(tourScratch.posX, tourScratch.posY, tourScratch.posZ);
+        tourTargetVec.set(tourScratch.targetX, tourScratch.targetY, tourScratch.targetZ);
+        dampVector3(camera.position, tourCamPosVec, 3.6, dt);
+        dampVector3(controls.target, tourTargetVec, 4.2, dt);
+        camera.fov = dampValue(camera.fov, tourScratch.fov, 3.8, dt);
+        camera.updateProjectionMatrix();
+      } else if (cameraTransitioning) {
         dampVector3(camera.position, desiredCamPos, 6.2, dt);
         dampVector3(controls.target, desiredTarget, 6.8, dt);
         camera.fov = dampValue(camera.fov, desiredFov, 6.2, dt);
@@ -842,7 +997,7 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
             .join('|');
           if (sig !== lastCalloutSig) {
             lastCalloutSig = sig;
-            setCalloutPins(projected);
+            startTransition(() => setCalloutPins(projected));
           }
         }
       }
@@ -871,6 +1026,8 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
       const ok = onFireQuickOrder(selectedTableId, skuKey);
       if (ok) {
         stageApiRef.current?.launchArc(selectedTableId, skuKey === 'matcha' ? '#3a8f6b' : '#f0b35a');
+        foleyRef.current?.playOrderBell('pos-confirm');
+        foleyRef.current?.playSteamBurst(0.55);
       }
     },
     [onFireQuickOrder, selectedTableId],
@@ -882,6 +1039,8 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
       stageApiRef.current?.launchArc('T01', '#f0b35a');
       stageApiRef.current?.launchArc('T05', '#e89b3c');
       stageApiRef.current?.launchArc('T09', '#ef4444');
+      foleyRef.current?.playOrderBell('pos-confirm');
+      foleyRef.current?.playSteamBurst(0.85);
     }
   }, [onTriggerRushBurst]);
 
@@ -889,6 +1048,7 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
     const bumped = onBumpNextKds();
     if (bumped) {
       stageApiRef.current?.redrawKds(1.0);
+      foleyRef.current?.playOrderBell('kds-bump');
     }
   }, [onBumpNextKds]);
 
@@ -901,11 +1061,16 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
     if (phaseId === 'espresso-pull') {
       stageApiRef.current?.launchArc('T08', '#f0b35a');
       stageApiRef.current?.redrawKds(0.85);
+      foleyRef.current?.playSteamBurst(0.8);
     } else if (phaseId === 'nfc-rush') {
       stageApiRef.current?.launchArc('T06', '#34d399');
       stageApiRef.current?.redrawKds(1.0);
+      foleyRef.current?.playOrderBell('nfc-tap');
     } else if (phaseId === 'table-service') {
       stageApiRef.current?.launchArc('T08', '#d4a66a');
+      foleyRef.current?.playCupClink();
+    } else {
+      foleyRef.current?.playCupClink();
     }
     stageApiRef.current?.requestImmediateFrame();
   }, []);
@@ -917,8 +1082,37 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
     stageApiRef.current?.requestImmediateFrame();
   }, []);
 
+  const handleToggleTour = useCallback(() => {
+    const next = toggleRoasteryTour(liveRef.current.tourState);
+    liveRef.current.tourState = next;
+    setTourActive(next.active);
+    setTourStopIndex(next.stopIndex);
+    if (next.active) {
+      stageApiRef.current?.clearCutawayForTour();
+      const firstStop = getRoasteryTourStop(0);
+      liveRef.current.directorState = {
+        ...liveRef.current.directorState,
+        activePhase: firstStop.linkedPhase,
+        phaseElapsedSec: 0,
+      };
+      setActivePhase(firstStop.linkedPhase);
+      foleyRef.current?.playOrderBell('pos-confirm');
+    } else {
+      stageApiRef.current?.snapCamera(liveRef.current.cameraMode);
+    }
+    stageApiRef.current?.requestImmediateFrame();
+  }, []);
+
+  const handleToggleSound = useCallback(() => {
+    const foley = foleyRef.current;
+    if (!foley) return;
+    const status = foley.toggle();
+    setSoundEnabled(status.enabled);
+  }, []);
+
   const isVi = language === 'vi';
   const activePhaseMeta = getRoasteryPhaseMeta(activePhase);
+  const activeTourStop = getRoasteryTourStop(tourStopIndex);
   const shiftLabel =
     diurnalHour < 12
       ? isVi
@@ -1156,13 +1350,69 @@ export const RoasteryFloor3DStage = memo(function RoasteryFloor3DStage({
             })}
           </div>
 
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span
               data-testid="living-phase-caption"
-              className="hidden max-w-[270px] truncate text-[10.5px] text-[#d8c7b6] xl:inline"
+              className="hidden max-w-[210px] truncate text-[10.5px] text-[#d8c7b6] 2xl:inline"
             >
-              {isVi ? activePhaseMeta.captionVi : activePhaseMeta.captionEn}
+              {tourActive
+                ? `${tourStopIndex + 1}/${ROASTERY_TOUR_STOPS.length} · ${isVi ? activeTourStop.labelVi : activeTourStop.labelEn}`
+                : isVi
+                  ? activePhaseMeta.captionVi
+                  : activePhaseMeta.captionEn}
             </span>
+            <button
+              type="button"
+              data-testid="roastery-tour-toggle"
+              aria-pressed={tourActive}
+              onClick={handleToggleTour}
+              className="flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[10.5px] font-bold transition-colors"
+              style={{
+                backgroundColor: tourActive ? '#d4a66a' : 'rgba(255,255,255,0.08)',
+                borderColor: tourActive ? '#f3d5a5' : 'rgba(212, 166, 106, 0.34)',
+                color: tourActive ? '#1a1310' : '#f3d5a5',
+              }}
+            >
+              <Compass className="h-3 w-3 shrink-0" />
+              <span>
+                {tourActive
+                  ? `Tour ${tourStopIndex + 1}/${ROASTERY_TOUR_STOPS.length}`
+                  : isVi
+                    ? 'Tour 3D'
+                    : 'Tour'}
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="roastery-sound-toggle"
+              aria-pressed={soundEnabled}
+              onClick={handleToggleSound}
+              className="flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[10.5px] font-bold transition-colors"
+              style={{
+                backgroundColor: soundEnabled
+                  ? 'rgba(212, 166, 106, 0.24)'
+                  : 'rgba(255,255,255,0.06)',
+                borderColor: soundEnabled
+                  ? 'rgba(243, 213, 165, 0.62)'
+                  : 'rgba(255,255,255,0.16)',
+                color: soundEnabled ? '#f8dfb8' : '#cbb8a6',
+              }}
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-3 w-3 shrink-0 text-[#f3d5a5]" />
+              ) : (
+                <VolumeX className="h-3 w-3 shrink-0 text-[#a89684]" />
+              )}
+              <span>
+                {isVi
+                  ? soundEnabled
+                    ? 'Âm thanh: BẬT'
+                    : 'Âm thanh: TẮT'
+                  : soundEnabled
+                    ? 'Sound: ON'
+                    : 'Sound: OFF'}
+              </span>
+            </button>
             <button
               type="button"
               data-testid="living-autocycle-toggle"

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   Activity,
   BarChart3,
@@ -42,10 +43,11 @@ interface TopBarProps {
   inspectorOpen: boolean;
   onToggleInspector: () => void;
   onOpenTableQr: () => void;
+  onWarmDocs?: () => void;
   onOpenDocs: () => void;
 }
 
-export function TopBar({
+export const TopBar = memo(function TopBar({
   dict,
   language,
   onLanguageChange,
@@ -64,6 +66,7 @@ export function TopBar({
   inspectorOpen,
   onToggleInspector,
   onOpenTableQr,
+  onWarmDocs,
   onOpenDocs,
 }: TopBarProps) {
   const isVi = language === 'vi';
@@ -271,6 +274,8 @@ export function TopBar({
           <button
             type="button"
             data-testid="project-docs-launcher"
+            onPointerEnter={onWarmDocs}
+            onFocus={onWarmDocs}
             onClick={onOpenDocs}
             aria-label={isVi ? 'Mở tài liệu dự án và kiến trúc' : 'Open project docs and architecture'}
             className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[11px] font-bold transition hover:brightness-110"
@@ -387,4 +392,4 @@ export function TopBar({
       </nav>
     </header>
   );
-}
+});

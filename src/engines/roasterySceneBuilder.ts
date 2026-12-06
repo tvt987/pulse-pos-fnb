@@ -572,18 +572,19 @@ export function buildRoasteryFlagshipScene(params: {
   scene.add(hemiLight);
 
   // Primary directional sun casting crisp diagonal shafts through the Crittall windows
+  const effectiveShadowSize = Math.max(256, Math.min(2048, shadowMapSize));
   const sunLight = new THREE.DirectionalLight('#ffe4bc', 2.95);
   sunLight.position.set(-16, 11.5, 4.5);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+  sunLight.shadow.mapSize.set(effectiveShadowSize, effectiveShadowSize);
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 42;
   sunLight.shadow.camera.left = -11.5;
   sunLight.shadow.camera.right = 11.5;
   sunLight.shadow.camera.top = 9.5;
   sunLight.shadow.camera.bottom = -9.5;
-  sunLight.shadow.bias = -0.0005;
-  sunLight.shadow.normalBias = 0.02;
+  sunLight.shadow.bias = effectiveShadowSize <= 256 ? -0.0012 : -0.0005;
+  sunLight.shadow.normalBias = effectiveShadowSize <= 256 ? 0.032 : 0.02;
   scene.add(sunLight);
 
   // Warm interior brass-pendant & espresso-bar bounce directional fill (no shadow cost!)

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useDeferredValue, useMemo } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -114,7 +114,7 @@ const FEATURED_QUICK_IDS = [
   'item-salmon-tartine',
 ];
 
-export function RoasteryInspectorRail(props: RoasteryInspectorRailProps) {
+export const RoasteryInspectorRail = memo(function RoasteryInspectorRail(props: RoasteryInspectorRailProps) {
   const {
     activeTab,
     onTabChange,
@@ -140,11 +140,21 @@ export function RoasteryInspectorRail(props: RoasteryInspectorRailProps) {
     [],
   );
 
-  const dineInTables = useMemo(() => tables.filter((t) => t.kind === 'dine-in'), [tables]);
-  const activeTickets = useMemo(() => kdsTickets.filter((t) => t.status !== 'served'), [kdsTickets]);
+  const deferredTables = useDeferredValue(tables);
+  const deferredTickets = useDeferredValue(kdsTickets);
+  const deferredInventory = useDeferredValue(inventory);
+
+  const dineInTables = useMemo(
+    () => deferredTables.filter((t) => t.kind === 'dine-in'),
+    [deferredTables],
+  );
+  const activeTickets = useMemo(
+    () => deferredTickets.filter((t) => t.status !== 'served'),
+    [deferredTickets],
+  );
   const lowStockItems = useMemo(
-    () => inventory.filter((i) => i.currentStock <= i.lowThreshold),
-    [inventory],
+    () => deferredInventory.filter((i) => i.currentStock <= i.lowThreshold),
+    [deferredInventory],
   );
 
   const currentLock = props.tableLocks[selectedTable.id];
@@ -687,4 +697,4 @@ export function RoasteryInspectorRail(props: RoasteryInspectorRailProps) {
       </div>
     </aside>
   );
-}
+});
