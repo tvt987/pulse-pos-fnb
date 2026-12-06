@@ -79,6 +79,11 @@ const TableQrSimulatorModal = lazy(() =>
     default: m.TableQrSimulatorModal,
   })),
 );
+const ProjectDocsDrawer = lazy(() =>
+  import('./components/ProjectDocsDrawer').then((m) => ({
+    default: m.ProjectDocsDrawer,
+  })),
+);
 
 function RoasteryStageSkeleton() {
   return (
@@ -159,6 +164,7 @@ export default function App() {
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<InspectorTabId>('pos');
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [docsOpen, setDocsOpen] = useState(false);
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
   const [tableQrOpen, setTableQrOpen] = useState(false);
   const [floorplanOpen, setFloorplanOpen] = useState(false);
@@ -174,19 +180,26 @@ export default function App() {
     document.documentElement.lang = store.language;
   }, [store.language]);
 
-  // Warm lazy workspace chunks during idle after hero paint so tab clicks resolve in <16ms
+  // Warm lazy workspace & docs chunks during idle after hero paint so clicks resolve in <16ms
   useEffect(() => {
+    const docsTimer = window.setTimeout(() => {
+      void import('./components/ProjectDocsDrawer');
+    }, 300);
     const timer = window.setTimeout(() => {
       void import('./components/KdsWorkspace');
       void import('./components/MenuEngineeringLab');
       void import('./components/KitchenQueueLab');
       void import('./components/AnalyticsWorkspace');
     }, 700);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(docsTimer);
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const anyModalOpen =
     cmdOpen ||
+    docsOpen ||
     floorplanOpen ||
     tableQrOpen ||
     splitOpen ||
@@ -217,6 +230,7 @@ export default function App() {
       }
       if (
         cmdOpen ||
+        docsOpen ||
         floorplanOpen ||
         tableQrOpen ||
         splitOpen ||
@@ -253,6 +267,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     cmdOpen,
+    docsOpen,
     floorplanOpen,
     tableQrOpen,
     splitOpen,
@@ -364,6 +379,10 @@ export default function App() {
         inspectorOpen={inspectorOpen}
         onToggleInspector={() => setInspectorOpen((prev) => !prev)}
         onOpenTableQr={() => setTableQrOpen(true)}
+        onOpenDocs={() => {
+          window.dispatchEvent(new CustomEvent('tvt:pause-bg-webgl', { detail: { paused: true } }));
+          setDocsOpen(true);
+        }}
       />
 
       {/* Persistent Archetype A1 Hero Viewport (3D Roastery Stage NEVER unmounts on mode/tab switches!) */}
@@ -732,6 +751,16 @@ export default function App() {
             language={store.language}
             currency={store.currency}
             onClose={() => setReceiptOrder(null)}
+          />
+        </Suspense>
+      )}
+
+      {docsOpen && (
+        <Suspense fallback={null}>
+          <ProjectDocsDrawer
+            open={docsOpen}
+            onClose={() => setDocsOpen(false)}
+            language={store.language}
           />
         </Suspense>
       )}

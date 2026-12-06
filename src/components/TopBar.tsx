@@ -1,6 +1,7 @@
 import {
   Activity,
   BarChart3,
+  BookOpen,
   Building2,
   ChefHat,
   Compass,
@@ -41,6 +42,7 @@ interface TopBarProps {
   inspectorOpen: boolean;
   onToggleInspector: () => void;
   onOpenTableQr: () => void;
+  onOpenDocs: () => void;
 }
 
 export function TopBar({
@@ -62,6 +64,7 @@ export function TopBar({
   inspectorOpen,
   onToggleInspector,
   onOpenTableQr,
+  onOpenDocs,
 }: TopBarProps) {
   const isVi = language === 'vi';
 
@@ -264,6 +267,23 @@ export function TopBar({
             />
             <span>{apiTransportMode === 'live' ? 'LIVE API' : 'DETERMINISTIC TWIN'}</span>
           </span>
+
+          <button
+            type="button"
+            data-testid="project-docs-launcher"
+            onClick={onOpenDocs}
+            aria-label={isVi ? 'Mở tài liệu dự án và kiến trúc' : 'Open project docs and architecture'}
+            className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-[11px] font-bold transition hover:brightness-110"
+            style={{
+              backgroundColor: 'rgba(212, 166, 106, 0.16)',
+              borderColor: 'rgba(212, 166, 106, 0.45)',
+              color: '#f6dfb8',
+            }}
+          >
+            <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#f2cc92]" />
+            <span className="xl:hidden">{isVi ? 'Docs' : 'Docs'}</span>
+            <span className="hidden xl:inline">{isVi ? 'Tài Liệu' : 'Docs & Tech'}</span>
+          </button>
 
           <button
             type="button"
